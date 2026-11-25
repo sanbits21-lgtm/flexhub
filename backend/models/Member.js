@@ -44,6 +44,9 @@ const memberSchema = new mongoose.Schema({
   geoCheckIn: {
     enabled: { type: Boolean, default: false },
     consentAt: { type: Date, default: null },
+    // When the phone reported arriving, for AUTOMATIC check-in, which waits for the member to stay a while (utils/geo DWELL_MS).
+    // A time only, never a position. Cleared when the visit is recorded or the member leaves too soon.
+    arrivedAt: { type: Date, default: null },
   },
   // See User.passwordResetAt: set only by a staff-forced reset, revokes earlier sessions.
   passwordResetAt: { type: Date },

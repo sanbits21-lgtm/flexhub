@@ -100,7 +100,9 @@ Off for every gym until a platform admin switches on **Check in by phone locatio
 
 **Member:** Pass screen > *Check in with your phone* > **Turn on**. The member's choice and its time are stored; turning it off removes the consent time.
 - Web app (PWA): tap **I'm at the gym** (a browser only reads the position while the app is open).
-- Mobile app: also checked in automatically on arrival and out on leaving, if location is set to *Always* (Android: *Allow all the time*). Needs a development or store build, not Expo Go. Android does not restart a force-closed app for geofence events; iOS does.
+- Mobile app: also checked in automatically, **after staying 15 minutes** inside the circle (so walking or driving past does not count), and out on leaving, if location is set to *Always* (Android: *Allow all the time*). Needs a development or store build, not Expo Go. Android does not restart a force-closed app for geofence events; iOS does.
+
+**The 15 minute stay (automatic only; the button is instant):** on arrival the phone calls `/geo/arrive`; the server keeps only the arrival *time* (`geoCheckIn.arrivedAt`) and records nothing. The visit is then counted, dated from the arrival, by whichever happens first: the phone confirms (`/geo/confirm`) at 15 minutes with a fresh in-circle position, the member opens the app after 15 minutes, or the phone reports leaving after at least 15 minutes (`/geo/check-out`). Leaving sooner drops the arrival and records nothing. An arrival not finished within 6 hours is forgotten. A phone that is switched off or force-closed for the whole stay and never reports leaving records nothing.
 
 **How it is judged:** the phone sends its position to `POST /api/member-app/geo/check-in`. The **server** measures the distance to the branch and refuses a reading whose accuracy is worse than 100 m. The position is never stored or logged; the attendance record has method `geo` and no coordinates. The normal rules still apply (deactivated, expired, frozen members cannot check in). Check-out (`/geo/check-out`) needs no position.
 

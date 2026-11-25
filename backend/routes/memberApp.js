@@ -35,6 +35,8 @@ router.get('/pass', requireFeature('features:qrCheckIn'), c.pass);
 router.get('/geo', requireFeature('features:geoCheckIn'), c.geoStatus);
 router.put('/geo', requireFeature('features:geoCheckIn'), c.setGeoOptIn);
 router.post('/geo/check-in', requireFeature('features:geoCheckIn'), c.geoCheckIn);
+router.post('/geo/arrive', requireFeature('features:geoCheckIn'), c.geoArrive);
+router.post('/geo/confirm', requireFeature('features:geoCheckIn'), c.geoConfirm);
 router.post('/geo/check-out', requireFeature('features:geoCheckIn'), c.geoCheckOut);
 router.get('/payments', requireFeature('features:memberPayments'), c.myPayments);
 router.get('/plans', c.getPlans);

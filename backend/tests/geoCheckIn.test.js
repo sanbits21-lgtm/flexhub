@@ -173,3 +173,107 @@ describe("one gym's location does not work for another gym's member", () => {
     expect((await request(app).get('/api/member-app/geo').set(auth(A.managerToken))).status).toBe(403);
   });
 });
+
+describe('automatic check-in waits for a 15 minute stay', () => {
+  const arrive = (pos = GYM, accuracy = 15) => request(app).post('/api/member-app/geo/arrive').set(auth(meToken)).send({ ...pos, accuracy });
+  const confirm = (pos = GYM, accuracy = 15) => request(app).post('/api/member-app/geo/confirm').set(auth(meToken)).send({ ...pos, accuracy });
+  const minutesAgo = (m) => Member.updateOne({ _id: me._id }, { $set: { 'geoCheckIn.arrivedAt': new Date(Date.now() - m * 60000) } });
+  const visits = () => Attendance.find({ memberId: me._id }).sort({ checkInAt: 1 }).lean();
+  let before;
+
+  beforeAll(async () => {
+    await setLocation(A, { lat: GYM.lat, lng: GYM.lng, radiusM: 120 });
+    await optIn(true);
+    await Attendance.deleteMany({ memberId: me._id });
+    await Member.updateOne({ _id: me._id }, { $set: { membershipEnd: new Date(Date.now() + 30 * 86400000) } });
+    before = (await visits()).length;
+  });
+
+  it('records nothing on arrival, only that they arrived', async () => {
+    const r = await arrive(northOf(40));
+    expect(r.status).toBe(202);
+    expect(r.body.action).toBe('pending');
+    expect(new Date(r.body.confirmAfter) - new Date(r.body.arrivedAt)).toBe(15 * 60000);
+    expect(await visits()).toHaveLength(before);
+    expect((await status()).body.pendingSince).toBeTruthy();
+    expect(JSON.stringify(await Member.findById(me._id).lean())).not.toContain(String(GYM.lat).slice(0, 6));
+  });
+
+  it('keeps the first arrival time when the phone reports arriving again', async () => {
+    await minutesAgo(5);
+    const first = (await Member.findById(me._id).lean()).geoCheckIn.arrivedAt;
+    await arrive();
+    expect((await Member.findById(me._id).lean()).geoCheckIn.arrivedAt).toEqual(first);
+  });
+
+  it('is not counted before the 15 minutes are up', async () => {
+    await minutesAgo(10);
+    const r = await confirm();
+    expect(r.status).toBe(202);
+    expect(r.body.secondsLeft).toBeGreaterThan(280);
+    expect(await visits()).toHaveLength(before);
+  });
+
+  it('is counted after 15 minutes if the phone is still there, dated from the arrival', async () => {
+    await minutesAgo(16);
+    const r = await confirm();
+    expect(r.status).toBe(201);
+    const rows = await visits();
+    expect(rows).toHaveLength(before + 1);
+    expect(rows[before].method).toBe('geo');
+    expect(Date.now() - new Date(rows[before].checkInAt).getTime()).toBeGreaterThan(15 * 60000);
+    expect(rows[before].checkOutAt).toBeNull();
+    expect((await status()).body.pendingSince).toBeNull();
+    await checkOut();
+  });
+
+  it('is not counted if the phone is no longer near the gym when it confirms', async () => {
+    await arrive();
+    await minutesAgo(20);
+    const r = await confirm(northOf(900));
+    expect(r.status).toBe(403);
+    expect(r.body.code).toBe('too-far');
+    expect(await visits()).toHaveLength(before + 1);
+  });
+
+  it('leaving before 15 minutes cancels it, and nothing is recorded', async () => {
+    await minutesAgo(6);
+    const out = await checkOut();
+    expect(out.body.action).toBe('cancelled');
+    expect(await visits()).toHaveLength(before + 1);
+    expect((await Member.findById(me._id).lean()).geoCheckIn.arrivedAt).toBeNull();
+  });
+
+  it('leaving after a long enough stay records the whole visit, from arrival to leaving', async () => {
+    await arrive();
+    await minutesAgo(50);
+    const out = await checkOut();
+    expect(out.status).toBe(201);
+    expect(out.body.action).toBe('checked-in-and-out');
+    const rows = await visits();
+    expect(rows).toHaveLength(before + 2);
+    expect(rows.some((r) => r.checkOutAt && new Date(r.checkOutAt) - new Date(r.checkInAt) > 49 * 60000)).toBe(true);
+  });
+
+  it('forgets an arrival that was never finished', async () => {
+    await arrive();
+    await minutesAgo(7 * 60);
+    expect((await confirm()).body.action).toBe('no-arrival');
+    expect((await Member.findById(me._id).lean()).geoCheckIn.arrivedAt).toBeNull();
+    expect((await confirm()).body.action).toBe('no-arrival');
+  });
+
+  it('applies the usual rules, needs the opt-in, and the tap is still instant', async () => {
+    await Member.updateOne({ _id: me._id }, { $set: { membershipEnd: new Date(Date.now() - 5 * 86400000) } });
+    await arrive();
+    await minutesAgo(20);
+    expect((await confirm()).body.code).toBe('not-allowed');
+    await Member.updateOne({ _id: me._id }, { $set: { membershipEnd: new Date(Date.now() + 30 * 86400000) } });
+    await optIn(false);
+    expect((await arrive()).body.code).toBe('not-opted-in');
+    await optIn(true);
+    const tap = await checkIn(GYM);
+    expect(tap.status).toBe(201); // a member who taps the button is there and says so: no waiting
+    await checkOut();
+  });
+});

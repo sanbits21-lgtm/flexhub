@@ -357,6 +357,9 @@ exports.geoStatus = async (req, res) => {
     spot: spot ? { lat: spot.lat, lng: spot.lng, radiusM: spot.radiusM, name: spot.name } : null,
     checkedIn: !!open,
     checkedInAt: open ? open.checkInAt : null,
+    // an automatic arrival waiting out its stay (a time, not a place), and how long the stay must be
+    pendingSince: member.geoCheckIn?.arrivedAt || null,
+    dwellMinutes: Math.round(geo.DWELL_MS / 60000),
   });
 };
 
@@ -369,41 +372,102 @@ exports.setGeoOptIn = async (req, res) => {
   res.json({ enabled: member.geoCheckIn.enabled, consentAt: member.geoCheckIn.consentAt });
 };
 
-// Both the "I'm at the gym" button and the mobile app's automatic arrival call this.
-exports.geoCheckIn = async (req, res) => {
+// Is this phone, right now, inside the gym's circle? One place for the rules, used by the tap, the arrival and the confirmation.
+// Returns { member, spot } or { fail: { status, body } }.
+const judgePosition = async (req) => {
   const member = await Member.findById(req.member._id);
-  if (!member.geoCheckIn?.enabled) return res.status(403).json({ message: 'Turn on check-in by location first.', code: 'not-opted-in' });
+  const fail = (status, message, code) => ({ fail: { status, body: { message, code } } });
+  if (!member.geoCheckIn?.enabled) return fail(403, 'Turn on check-in by location first.', 'not-opted-in');
   const spot = await branchSpot(member);
-  if (!spot) return res.status(409).json({ message: 'Your gym has not set its location yet, so use your pass at the front desk.', code: 'no-location' });
+  if (!spot) return fail(409, 'Your gym has not set its location yet, so use your pass at the front desk.', 'no-location');
 
   const lat = Number(req.body?.lat);
   const lng = Number(req.body?.lng);
   const accuracy = typeof req.body?.accuracy === 'number' ? req.body.accuracy : NaN; // missing or text is not "0 m"
-  if (!geo.validPoint(lat, lng)) return res.status(400).json({ message: 'Your phone did not send a valid location.', code: 'bad-location' });
+  if (!geo.validPoint(lat, lng)) return fail(400, 'Your phone did not send a valid location.', 'bad-location');
   if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > geo.MAX_ACCURACY_M) {
-    return res.status(422).json({ message: 'Your phone cannot tell where you are precisely enough. Step outside or near a window and try again.', code: 'imprecise' });
+    return fail(422, 'Your phone cannot tell where you are precisely enough. Step outside or near a window and try again.', 'imprecise');
   }
-
   const away = geo.distanceMetres({ lat, lng }, spot);
   if (away > spot.radiusM) {
     // Rounded to 10 m: enough to help ("about 400 m away"), not a map reference.
-    return res.status(403).json({ message: `You are about ${Math.max(10, Math.round(away / 10) * 10)} m from ${spot.name}. Check in when you arrive.`, code: 'too-far' });
+    return fail(403, `You are about ${Math.max(10, Math.round(away / 10) * 10)} m from ${spot.name}. Check in when you arrive.`, 'too-far');
   }
+  return { member, spot };
+};
 
+// Records the visit, if the usual membership rules allow it. `from` is when the visit began.
+const recordVisit = async (member, features, from, to = null) => {
   const open = await attendance.findOpenRecord(member._id);
-  if (open) return res.json({ action: 'already-checked-in', checkInAt: open.checkInAt });
-  const blocked = attendance.whyNotAllowed(member, req.features);
-  if (blocked) return res.status(400).json({ message: blocked, code: 'not-allowed' });
+  if (open) return { status: 200, body: { action: 'already-checked-in', checkInAt: open.checkInAt } };
+  const blocked = attendance.whyNotAllowed(member, features);
+  if (blocked) return { status: 400, body: { message: blocked, code: 'not-allowed' } };
+  const record = await Attendance.create({ tenantId: member.tenantId, branchId: member.branchId, memberId: member._id, method: 'geo', checkInAt: from, checkOutAt: to });
+  return { status: 201, body: { action: to ? 'checked-in-and-out' : 'checked-in', checkInAt: record.checkInAt, checkOutAt: record.checkOutAt } };
+};
+const clearArrival = (member) => { member.geoCheckIn.arrivedAt = null; return member.save(); };
+const arrivalAge = (member) => (member.geoCheckIn?.arrivedAt ? Date.now() - new Date(member.geoCheckIn.arrivedAt).getTime() : null);
 
-  const record = await Attendance.create({ tenantId: member.tenantId, branchId: member.branchId, memberId: member._id, method: 'geo' });
-  res.status(201).json({ action: 'checked-in', checkInAt: record.checkInAt });
+// The "I'm at the gym" button: the member is there and says so, so it is recorded at once.
+exports.geoCheckIn = async (req, res) => {
+  const j = await judgePosition(req);
+  if (j.fail) return res.status(j.fail.status).json(j.fail.body);
+  const out = await recordVisit(j.member, req.features, new Date());
+  if (out.status < 300) await clearArrival(j.member);
+  res.status(out.status).json(out.body);
+};
+
+// AUTOMATIC check-in, step 1: the phone noticed arrival. Nothing is recorded yet; the member must stay for DWELL_MS first.
+// Only the time is kept. Arriving again while one is pending keeps the first time.
+exports.geoArrive = async (req, res) => {
+  const j = await judgePosition(req);
+  if (j.fail) return res.status(j.fail.status).json(j.fail.body);
+  const open = await attendance.findOpenRecord(j.member._id);
+  if (open) return res.json({ action: 'already-checked-in', checkInAt: open.checkInAt });
+  const age = arrivalAge(j.member);
+  if (age === null || age > geo.ARRIVAL_STALE_MS) {
+    j.member.geoCheckIn.arrivedAt = new Date();
+    await j.member.save();
+  }
+  const arrivedAt = j.member.geoCheckIn.arrivedAt;
+  res.status(202).json({ action: 'pending', arrivedAt, confirmAfter: new Date(new Date(arrivedAt).getTime() + geo.DWELL_MS) });
+};
+
+// Step 2: the phone is still inside after the waiting time. Needs a fresh position, so an arrival followed by a trip elsewhere
+// is not counted. The visit is dated from the arrival.
+exports.geoConfirm = async (req, res) => {
+  const probe = await Member.findById(req.member._id);
+  const age = arrivalAge(probe);
+  if (age === null || age > geo.ARRIVAL_STALE_MS) {
+    if (age !== null) await clearArrival(probe);
+    return res.json({ action: 'no-arrival' });
+  }
+  if (age < geo.DWELL_MS) return res.status(202).json({ action: 'pending', secondsLeft: Math.ceil((geo.DWELL_MS - age) / 1000) });
+  const j = await judgePosition(req);
+  if (j.fail) return res.status(j.fail.status).json(j.fail.body);
+  const out = await recordVisit(j.member, req.features, j.member.geoCheckIn.arrivedAt);
+  await clearArrival(j.member);
+  res.status(out.status).json(out.body);
 };
 
 // Leaving. No position needed: it only closes the member's own open visit, which they could do by asking the desk anyway.
 exports.geoCheckOut = async (req, res) => {
-  const member = await Member.findById(req.member._id).select('geoCheckIn');
+  const member = await Member.findById(req.member._id);
   if (!member.geoCheckIn?.enabled) return res.status(403).json({ message: 'Turn on check-in by location first.', code: 'not-opted-in' });
   const open = await attendance.findOpenRecord(req.member._id);
+  const age = arrivalAge(member);
+  if (!open && age !== null) {
+    // Leaving with an arrival still waiting. If they stayed long enough the whole visit counts, from arrival to now (the phone said
+    // they were inside until it left, which is what the waiting time asks for); if not, they were only passing and nothing is recorded.
+    const arrivedAt = member.geoCheckIn.arrivedAt;
+    await clearArrival(member);
+    if (age >= geo.DWELL_MS && age <= geo.ARRIVAL_STALE_MS) {
+      const out = await recordVisit(member, req.features, arrivedAt, new Date());
+      return res.status(out.status).json(out.body);
+    }
+    return res.json({ action: 'cancelled' });
+  }
+  if (age !== null) await clearArrival(member);
   if (!open) return res.json({ action: 'not-checked-in' });
   open.checkOutAt = new Date();
   await open.save();

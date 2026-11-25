@@ -16,7 +16,11 @@ const MIN_RADIUS_M = 50;
 const MAX_RADIUS_M = 300;
 // A reading that says it could be off by more than this proves nothing, so it is refused rather than guessed at.
 const MAX_ACCURACY_M = 100;
+// Automatic check-in counts someone as a visitor only after they have stayed this long, so walking or driving past does not.
+const DWELL_MS = 15 * 60 * 1000;
+// An arrival that was never confirmed or ended (phone off, app removed) is forgotten after this long.
+const ARRIVAL_STALE_MS = 6 * 60 * 60 * 1000;
 
 const validPoint = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
 
-module.exports = { distanceMetres, validPoint, DEFAULT_RADIUS_M, MIN_RADIUS_M, MAX_RADIUS_M, MAX_ACCURACY_M };
+module.exports = { distanceMetres, validPoint, DEFAULT_RADIUS_M, MIN_RADIUS_M, MAX_RADIUS_M, MAX_ACCURACY_M, DWELL_MS, ARRIVAL_STALE_MS };

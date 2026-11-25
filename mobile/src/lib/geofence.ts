@@ -38,6 +38,10 @@ const ensureSignedIn = async (): Promise<boolean> => {
   return true;
 };
 
+// How long the member must stay before an automatic arrival counts. The server decides (it is 15 minutes); this is only how long
+// the phone waits before trying to confirm. The server also counts the visit when the phone reports leaving.
+const CONFIRM_AFTER_MS = 15 * 60 * 1000 + 15_000;
+
 export type Arrival = { action: 'checked-in' | 'already-checked-in' } | { action: 'refused'; message: string; code?: string };
 
 /** Reads the phone's position once and asks the server to check the member in. */
@@ -56,12 +60,42 @@ export async function checkInHere(): Promise<Arrival> {
   }
 }
 
+/** Reads the position once and sends it to an arrive/confirm endpoint. */
+async function reportPosition(path: '/member-app/geo/arrive' | '/member-app/geo/confirm'): Promise<{ action?: string; message?: string; code?: string }> {
+  const fg = await Location.getForegroundPermissionsAsync();
+  if (!fg.granted) return { message: 'Location is off for FitzyClub.', code: 'permission' };
+  const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  try {
+    return await api.post(path, { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? undefined });
+  } catch (e) {
+    const err = e as { message?: string; code?: string };
+    return { message: err.message, code: err.code };
+  }
+}
+
+/** Automatic arrival: tells the server, which then waits for a stay of 15 minutes before it counts as a visit. */
+export const reportArrival = () => reportPosition('/member-app/geo/arrive');
+/** Asks the server to count a waiting arrival (it says "pending" until the stay is long enough, and refuses a phone that has left). */
+export const confirmStay = () => reportPosition('/member-app/geo/confirm');
+
+let confirmTimer: ReturnType<typeof setTimeout> | null = null;
+
 TaskManager.defineTask(GEOFENCE_TASK, async ({ data, error }: TaskManager.TaskManagerTaskBody<{ eventType: Location.GeofencingEventType }>) => {
   if (error || !data) return;
   try {
     if (!(await ensureSignedIn())) return;
-    if (data.eventType === Location.GeofencingEventType.Enter) await checkInHere();
-    else if (data.eventType === Location.GeofencingEventType.Exit) await api.post('/member-app/geo/check-out');
+    if (data.eventType === Location.GeofencingEventType.Enter) {
+      const r = await reportArrival();
+      // Best effort: the system may stop the app before this fires. Then the visit is counted when the member opens the app
+      // (GeoCheckIn confirms a waiting arrival) or, failing that, when the phone reports leaving.
+      if (r.action === 'pending') {
+        if (confirmTimer) clearTimeout(confirmTimer);
+        confirmTimer = setTimeout(() => { void confirmStay().catch(() => {}); }, CONFIRM_AFTER_MS);
+      }
+    } else if (data.eventType === Location.GeofencingEventType.Exit) {
+      if (confirmTimer) { clearTimeout(confirmTimer); confirmTimer = null; }
+      await api.post('/member-app/geo/check-out'); // counts the visit if they stayed long enough, drops it if they only passed
+    }
   } catch { /* offline or refused: the member can still tap the button or show the QR pass */ }
 });
 
