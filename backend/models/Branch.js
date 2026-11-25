@@ -11,6 +11,12 @@ const branchSchema = new mongoose.Schema({
     country: String,
   },
   phone: { type: String, trim: true },
+  // Where the gym is, for check-in by phone location (features:geoCheckIn). Set by the owner standing at the gym. Empty = not set.
+  location: {
+    lat: { type: Number, default: null },
+    lng: { type: Number, default: null },
+    radiusM: { type: Number, default: 100 },
+  },
   timezone: { type: String, default: 'Asia/Kolkata' },
   capacity: { type: Number },
   // This branch's own UPI account. Empty = the branch collects into the gym's default account

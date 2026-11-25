@@ -82,7 +82,9 @@ export default function Home() {
 
       <Section title="Quick actions" />
       <Card className="py-1">
-        {can('features:qrCheckIn') && <Row to="/member/pass" icon={<Icon d={ICONS.qr} />} title="My pass" subtitle="Show this at the front desk" />}
+        {(can('features:qrCheckIn') || can('features:geoCheckIn')) && (
+          <Row to="/member/pass" icon={<Icon d={ICONS.qr} />} title={can('features:qrCheckIn') ? 'My pass' : 'Check in'} subtitle={can('features:geoCheckIn') ? 'Show your pass, or tap when you arrive' : 'Show this at the front desk'} />
+        )}
         <Row to="/member/workout" icon={<Icon d={ICONS.barbell} />} title="Today's workout" subtitle="See or make a workout plan" />
         <Row to="/member/diet" icon={<Icon d={ICONS.nutrition} />} title="Meal plan" subtitle="Calories and meals for your goal" />
         <Row to="/member/progress" icon={<Icon d={ICONS.chart} />} title="Progress & badges" subtitle="Your weight, streaks and milestones" />

@@ -6,7 +6,7 @@ const attendanceSchema = new mongoose.Schema({
   memberId: { type: mongoose.Schema.Types.ObjectId, ref: 'Member', required: true },
   checkInAt: { type: Date, required: true, default: Date.now },
   checkOutAt: { type: Date, default: null },
-  method: { type: String, enum: ['qr', 'manual', 'biometric'], default: 'qr' },
+  method: { type: String, enum: ['qr', 'manual', 'biometric', 'geo'], default: 'qr' },
   recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });
 

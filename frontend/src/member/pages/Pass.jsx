@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { memberApi, errorText } from '../api';
 import { useMemberAuth } from '../MemberAuth';
 import { Banner, Card, EmptyState, ErrorText, Loading, Muted, Pill, Screen } from '../ui';
+import GeoCheckIn from '../GeoCheckIn';
 
 const REFRESH_BEFORE_MS = 25_000; // ask for a new pass well before the old one lapses
 
@@ -14,6 +15,7 @@ const REFRESH_BEFORE_MS = 25_000; // ask for a new pass well before the old one 
 export default function Pass() {
   const { can } = useMemberAuth();
   const enabled = can('features:qrCheckIn');
+  const geoOn = can('features:geoCheckIn');
   const [pass, setPass] = useState(null);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
@@ -54,6 +56,9 @@ export default function Pass() {
     return () => { document.removeEventListener('visibilitychange', onVisible); lock?.release?.().catch(() => {}); };
   }, [enabled]);
 
+  if (!enabled && geoOn) {
+    return <Screen title="Check in" subtitle="Tap when you arrive"><GeoCheckIn /></Screen>;
+  }
   if (!enabled) {
     return <Screen title="My pass" subtitle="Front desk entry"><Card><EmptyState title="Not turned on yet" text="Your gym has not enabled the digital pass. Ask the front desk to check you in." /></Card></Screen>;
   }
@@ -74,6 +79,7 @@ export default function Pass() {
       </Card>
       <ErrorText>{error}</ErrorText>
       <Banner tone="info">This code changes every couple of minutes, so a screenshot will not work. Scanning it again when you leave checks you out.</Banner>
+      {geoOn && <GeoCheckIn />}
     </Screen>
   );
 }

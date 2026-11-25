@@ -328,3 +328,84 @@ exports.myPayments = async (req, res) => {
     .select('invoiceNumber amount method status paidAt createdAt membershipPlanId');
   res.json(rows);
 };
+
+// ---------- check-in by phone location ----------
+// Opt-in, per member. The phone sends where it is; the SERVER measures the distance to the branch and answers yes or no. The
+// position is used for that one comparison and thrown away: it is never stored, logged or shown to staff. Only the member's
+// choice (and when they made it) and the resulting check-in are kept. QR check-in is separate and unchanged.
+const geo = require('../utils/geo');
+const Branch = require('../models/Branch');
+const Attendance = require('../models/Attendance');
+const attendance = require('./attendanceController');
+
+const branchSpot = async (member) => {
+  const b = await Branch.findOne({ _id: member.branchId, tenantId: member.tenantId }).select('name location');
+  const ok = b && b.location && geo.validPoint(b.location.lat, b.location.lng);
+  return ok ? { name: b.name, lat: b.location.lat, lng: b.location.lng, radiusM: b.location.radiusM || geo.DEFAULT_RADIUS_M } : null;
+};
+
+exports.geoStatus = async (req, res) => {
+  const [member, spot] = await Promise.all([Member.findById(req.member._id).select('geoCheckIn'), branchSpot(req.member)]);
+  const open = await attendance.findOpenRecord(req.member._id);
+  res.json({
+    enabled: !!member.geoCheckIn?.enabled,
+    consentAt: member.geoCheckIn?.consentAt || null,
+    // false = the gym has not set its location yet, so there is nothing to check against
+    available: !!spot,
+    radiusM: spot ? spot.radiusM : null,
+    // the gym's own address, so the phone can notice arrival; it is the gym's location, not the member's
+    spot: spot ? { lat: spot.lat, lng: spot.lng, radiusM: spot.radiusM, name: spot.name } : null,
+    checkedIn: !!open,
+    checkedInAt: open ? open.checkInAt : null,
+  });
+};
+
+exports.setGeoOptIn = async (req, res) => {
+  if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ message: 'enabled must be true or false' });
+  const member = await Member.findById(req.member._id);
+  member.geoCheckIn = { enabled: req.body.enabled, consentAt: req.body.enabled ? new Date() : null };
+  await member.save();
+  logAudit(req, req.body.enabled ? 'GEO_CHECKIN_OPT_IN' : 'GEO_CHECKIN_OPT_OUT', { type: 'Member', id: member._id });
+  res.json({ enabled: member.geoCheckIn.enabled, consentAt: member.geoCheckIn.consentAt });
+};
+
+// Both the "I'm at the gym" button and the mobile app's automatic arrival call this.
+exports.geoCheckIn = async (req, res) => {
+  const member = await Member.findById(req.member._id);
+  if (!member.geoCheckIn?.enabled) return res.status(403).json({ message: 'Turn on check-in by location first.', code: 'not-opted-in' });
+  const spot = await branchSpot(member);
+  if (!spot) return res.status(409).json({ message: 'Your gym has not set its location yet, so use your pass at the front desk.', code: 'no-location' });
+
+  const lat = Number(req.body?.lat);
+  const lng = Number(req.body?.lng);
+  const accuracy = typeof req.body?.accuracy === 'number' ? req.body.accuracy : NaN; // missing or text is not "0 m"
+  if (!geo.validPoint(lat, lng)) return res.status(400).json({ message: 'Your phone did not send a valid location.', code: 'bad-location' });
+  if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > geo.MAX_ACCURACY_M) {
+    return res.status(422).json({ message: 'Your phone cannot tell where you are precisely enough. Step outside or near a window and try again.', code: 'imprecise' });
+  }
+
+  const away = geo.distanceMetres({ lat, lng }, spot);
+  if (away > spot.radiusM) {
+    // Rounded to 10 m: enough to help ("about 400 m away"), not a map reference.
+    return res.status(403).json({ message: `You are about ${Math.max(10, Math.round(away / 10) * 10)} m from ${spot.name}. Check in when you arrive.`, code: 'too-far' });
+  }
+
+  const open = await attendance.findOpenRecord(member._id);
+  if (open) return res.json({ action: 'already-checked-in', checkInAt: open.checkInAt });
+  const blocked = attendance.whyNotAllowed(member, req.features);
+  if (blocked) return res.status(400).json({ message: blocked, code: 'not-allowed' });
+
+  const record = await Attendance.create({ tenantId: member.tenantId, branchId: member.branchId, memberId: member._id, method: 'geo' });
+  res.status(201).json({ action: 'checked-in', checkInAt: record.checkInAt });
+};
+
+// Leaving. No position needed: it only closes the member's own open visit, which they could do by asking the desk anyway.
+exports.geoCheckOut = async (req, res) => {
+  const member = await Member.findById(req.member._id).select('geoCheckIn');
+  if (!member.geoCheckIn?.enabled) return res.status(403).json({ message: 'Turn on check-in by location first.', code: 'not-opted-in' });
+  const open = await attendance.findOpenRecord(req.member._id);
+  if (!open) return res.json({ action: 'not-checked-in' });
+  open.checkOutAt = new Date();
+  await open.save();
+  res.json({ action: 'checked-out', checkOutAt: open.checkOutAt });
+};

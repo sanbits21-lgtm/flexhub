@@ -91,3 +91,19 @@ app remains available and uses the same accounts and data.
   attendance records.
 - A gym that is **suspended** locks its members out. A gym whose **plan or trial has ended** does
   not: members are never penalised for the gym's billing.
+
+## Check-in by phone location (opt-in)
+
+Off for every gym until a platform admin switches on **Check in by phone location** (`features:geoCheckIn`) in Workspace. QR check-in is separate and unchanged.
+
+**Set up (owner):** Branches > Edit > *Gym location* > stand at the entrance and tap **Use my current location**. The check-in distance defaults to 100 m (50 to 300). Phone geofencing is not dependable below about 100 m, and GPS indoors drifts by tens of metres, so a smaller circle misses real members.
+
+**Member:** Pass screen > *Check in with your phone* > **Turn on**. The member's choice and its time are stored; turning it off removes the consent time.
+- Web app (PWA): tap **I'm at the gym** (a browser only reads the position while the app is open).
+- Mobile app: also checked in automatically on arrival and out on leaving, if location is set to *Always* (Android: *Allow all the time*). Needs a development or store build, not Expo Go. Android does not restart a force-closed app for geofence events; iOS does.
+
+**How it is judged:** the phone sends its position to `POST /api/member-app/geo/check-in`. The **server** measures the distance to the branch and refuses a reading whose accuracy is worse than 100 m. The position is never stored or logged; the attendance record has method `geo` and no coordinates. The normal rules still apply (deactivated, expired, frozen members cannot check in). Check-out (`/geo/check-out`) needs no position.
+
+**Store review:** background location needs a declaration on Google Play and a justification for Apple; the in-app text says the position is used only to check the member in and is not saved.
+
+**Known limits:** a position can be faked with a mock-location app (the server checks distance and accuracy, not the device). There is no waiting period, so someone walking past inside the circle is checked in; QR scanning remains the stricter option.

@@ -119,6 +119,9 @@ exports.scan = async (req, res) => {
   res.status(201).json({ action: 'checked-in', member: describeMember(member), record });
 };
 
+exports.whyNotAllowed = whyNotAllowed;
+exports.findOpenRecord = findOpenRecord;
+
 exports.checkOut = async (req, res) => {
   const filter = { ...(await buildFilter(req)), _id: req.body.attendanceId, checkOutAt: null };
   // buildFilter drops the member's own memberId from the scope, so without this a member

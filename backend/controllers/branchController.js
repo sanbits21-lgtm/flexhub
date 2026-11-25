@@ -5,6 +5,22 @@ const MembershipPlan = require('../models/MembershipPlan');
 const mongoose = require('mongoose');
 const { planAllowedAt } = require('../utils/planBranches');
 const { logAudit } = require('../utils/audit');
+const geo = require('../utils/geo');
+
+// The gym's position, set by the owner or manager standing at the gym. `null` clears it; absent leaves it alone.
+// Returns { value } (undefined = no change) or { error }.
+const parseLocation = (raw) => {
+  if (raw === undefined) return { value: undefined };
+  if (raw === null) return { value: { lat: null, lng: null, radiusM: geo.DEFAULT_RADIUS_M } };
+  const lat = Number(raw.lat);
+  const lng = Number(raw.lng);
+  if (!geo.validPoint(lat, lng)) return { error: 'That location is not valid. Stand at the gym and try again.' };
+  const radiusM = raw.radiusM === undefined || raw.radiusM === null || raw.radiusM === '' ? geo.DEFAULT_RADIUS_M : Number(raw.radiusM);
+  if (!Number.isFinite(radiusM) || radiusM < geo.MIN_RADIUS_M || radiusM > geo.MAX_RADIUS_M) {
+    return { error: `The check-in distance must be between ${geo.MIN_RADIUS_M} and ${geo.MAX_RADIUS_M} metres.` };
+  }
+  return { value: { lat, lng, radiusM } };
+};
 
 // Which membership plans a branch offers, set from the branch form. `planIds` is the full list of plans the branch
 // should offer. A plan offered everywhere that is switched off here becomes "every other branch"; a plan limited to
@@ -48,6 +64,8 @@ exports.getOne = async (req, res) => {
 exports.create = async (req, res) => {
   const { name, address, phone, timezone, capacity, planIds } = req.body;
   if (planIds !== undefined && !Array.isArray(planIds)) return res.status(400).json({ message: 'planIds must be a list of plan ids' });
+  const loc = parseLocation(req.body.location);
+  if (loc.error) return res.status(400).json({ message: loc.error });
 
   const tenant = await Tenant.findById(req.scope.tenantId);
   const branchCount = await Branch.countDocuments({ tenantId: req.scope.tenantId, isActive: true });
@@ -62,7 +80,7 @@ exports.create = async (req, res) => {
     if (plan.error) return res.status(400).json({ message: plan.error });
   }
   const branch = await Branch.create({
-    _id, tenantId: req.scope.tenantId, name, address, phone, timezone, capacity, createdBy: req.user._id,
+    _id, tenantId: req.scope.tenantId, name, address, phone, timezone, capacity, ...(loc.value ? { location: loc.value } : {}), createdBy: req.user._id,
   });
   await applyPlanChanges(req.scope.tenantId, plan.ops);
   logAudit(req, 'CREATE_BRANCH', { type: 'Branch', id: branch._id });
@@ -72,6 +90,8 @@ exports.create = async (req, res) => {
 exports.update = async (req, res) => {
   const { name, address, phone, timezone, capacity, isActive, planIds } = req.body;
   if (planIds !== undefined && !Array.isArray(planIds)) return res.status(400).json({ message: 'planIds must be a list of plan ids' });
+  const loc = parseLocation(req.body.location);
+  if (loc.error) return res.status(400).json({ message: loc.error });
   const badPhone = await require('../utils/phoneNumber').phoneEditProblem(Branch, { _id: req.params.id, ...req.scope }, phone);
   if (badPhone) return res.status(400).json({ message: badPhone });
   let plan = { ops: [] };
@@ -83,7 +103,7 @@ exports.update = async (req, res) => {
   }
   const branch = await Branch.findOneAndUpdate(
     { _id: req.params.id, ...req.scope },
-    { name, address, phone, timezone, capacity, isActive },
+    { name, address, phone, timezone, capacity, isActive, ...(loc.value ? { location: loc.value } : {}) },
     { new: true }
   );
   if (!branch) return res.status(404).json({ message: 'Branch not found' });

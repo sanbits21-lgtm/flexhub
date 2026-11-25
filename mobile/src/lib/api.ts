@@ -26,6 +26,7 @@ export class ApiError extends Error {
 let token: string | null = null;
 let onUnauthorized: () => void = () => {};
 export const setToken = (t: string | null) => { token = t; };
+export const hasToken = () => token !== null;
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
 export const authHeaders = (): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
 

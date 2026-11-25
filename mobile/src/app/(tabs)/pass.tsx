@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Banner, Card, EmptyState, ErrorText, Loading, Muted, Pill, Screen } from '../../components/ui';
 import { QrCode } from '../../components/QrCode';
+import { GeoCheckIn } from '../../components/GeoCheckIn';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { colors } from '../../lib/theme';
@@ -45,6 +46,8 @@ export default function MyPass() {
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
+  const geoOn = can('features:geoCheckIn');
+  if (!can('features:qrCheckIn') && geoOn) return <Screen title="Check in" subtitle="Tap, or be checked in on arrival"><GeoCheckIn /></Screen>;
   if (!can('features:qrCheckIn')) {
     return <Screen title="My pass" subtitle="Front desk entry"><Card><EmptyState icon="qr-code-outline" title="Not turned on yet" text="Your gym has not enabled the digital pass. Ask the front desk to check you in." /></Card></Screen>;
   }
@@ -61,6 +64,7 @@ export default function MyPass() {
       </Card>
       <ErrorText>{error}</ErrorText>
       <Banner tone="info">This code changes every couple of minutes, so a screenshot will not work. Scanning it again when you leave checks you out.</Banner>
+      {geoOn && <GeoCheckIn />}
     </Screen>
   );
 }

@@ -1,3 +1,4 @@
+import '../lib/geofence'; // registers the arrival task before any screen exists (see the note there)
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, isManagerRole, useAuth } from '../lib/auth';

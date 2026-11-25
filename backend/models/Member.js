@@ -39,6 +39,12 @@ const memberSchema = new mongoose.Schema({
   assignedTrainerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   qrCode: { type: String, required: true, unique: true },
   isActive: { type: Boolean, default: true },
+  // The member's own choice to be checked in by their phone's location near the gym. Only the choice and when it was made are
+  // kept: where the member is or was is never stored.
+  geoCheckIn: {
+    enabled: { type: Boolean, default: false },
+    consentAt: { type: Date, default: null },
+  },
   // See User.passwordResetAt: set only by a staff-forced reset, revokes earlier sessions.
   passwordResetAt: { type: Date },
   // "Forgot password" by email (controllers/passwordResetController.js). Only the hash of the emailed

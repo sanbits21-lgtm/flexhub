@@ -39,7 +39,7 @@ export default function Attendance() {
           { key: 'member', label: 'Member', render: (r) => r.memberId?.name },
           { key: 'checkInAt', label: 'Check In', render: (r) => new Date(r.checkInAt).toLocaleString() },
           { key: 'checkOutAt', label: 'Check Out', render: (r) => (r.checkOutAt ? new Date(r.checkOutAt).toLocaleString() : '-') },
-          { key: 'method', label: 'Method' },
+          { key: 'method', label: 'Method', render: (r) => (r.method === 'geo' ? 'phone location' : r.method) },
         ]}
         rows={records}
       />

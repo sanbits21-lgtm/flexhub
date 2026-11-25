@@ -5,10 +5,11 @@ import { branchesAPI, dashboardAPI, membershipPlansAPI, staffAPI } from '../../s
 import DataTable from '../../components/DataTable';
 import Modal from '../../components/Modal';
 import PlanChecklist from '../../components/PlanChecklist';
+import BranchLocationField from '../../components/BranchLocationField';
 import TempPasswordDialog from '../../components/TempPasswordDialog';
 import ListToolbar, { fieldClass, matches, primaryBtn, toolBtn } from '../../components/ListToolbar';
 
-const emptyForm = { name: '', phone: '', timezone: 'Asia/Kolkata', capacity: '' };
+const emptyForm = { name: '', phone: '', timezone: 'Asia/Kolkata', capacity: '', location: null };
 // Does this plan apply at the branch? No branches listed means every branch (a branch being added has no id yet).
 const offersAt = (plan, branchId) => !(plan.branchIds || []).length || (branchId && plan.branchIds.includes(branchId));
 const emptyManagerForm = { name: '', email: '', phone: '', password: '' };
@@ -59,12 +60,12 @@ export default function Branches() {
 
   const planIds = () => [...chosen];
   const handleCreate = submit(() => branchesAPI.create({ ...form, planIds: planIds() }), () => { setForm(emptyForm); setShowAdd(false); });
-  const handleEdit = submit(() => branchesAPI.update(editing._id, { name: form.name, phone: form.phone, capacity: form.capacity === '' ? undefined : Number(form.capacity), planIds: planIds() }), () => setEditing(null));
+  const handleEdit = submit(() => branchesAPI.update(editing._id, { name: form.name, phone: form.phone, capacity: form.capacity === '' ? undefined : Number(form.capacity), location: form.location, planIds: planIds() }), () => setEditing(null));
   const handleCreateManager = submit(() => branchesAPI.createManager(managerFor._id, managerForm), () => { setManagerForm(emptyManagerForm); setManagerFor(null); });
 
   const openAdd = () => { setForm(emptyForm); setChosen(new Set((plans || []).filter((p) => offersAt(p, null)).map((p) => p._id))); setError(''); setShowAdd(true); };
   const openEdit = (branch) => {
-    setForm({ name: branch.name, phone: branch.phone || '', timezone: branch.timezone || 'Asia/Kolkata', capacity: branch.capacity ?? '' });
+    setForm({ name: branch.name, phone: branch.phone || '', timezone: branch.timezone || 'Asia/Kolkata', capacity: branch.capacity ?? '', location: Number.isFinite(branch.location?.lat) ? { lat: branch.location.lat, lng: branch.location.lng, radiusM: branch.location.radiusM || 100 } : null });
     setChosen(new Set((plans || []).filter((p) => offersAt(p, branch._id)).map((p) => p._id)));
     setError('');
     setEditing(branch);
@@ -131,6 +132,7 @@ export default function Branches() {
           <input placeholder="Branch name" aria-label="Branch name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required className={fieldClass} />
           <input {...phoneProps} placeholder="Phone" aria-label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={fieldClass} />
           <input placeholder="Capacity (optional)" aria-label="Capacity" type="number" min="1" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} className={fieldClass} />
+          <BranchLocationField value={form.location} onChange={(location) => setForm({ ...form, location })} />
           <PlanChecklist plans={plans} selected={chosen} onToggle={togglePlan} />
           <div className="flex gap-2 pt-1">
             <button type="submit" disabled={saving} className={primaryBtn}>{saving ? 'Saving...' : 'Add Branch'}</button>
@@ -145,6 +147,7 @@ export default function Branches() {
           <input placeholder="Branch name" aria-label="Branch name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required className={fieldClass} />
           <input {...phoneProps} placeholder="Phone" aria-label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={fieldClass} />
           <input placeholder="Capacity (optional)" aria-label="Capacity" type="number" min="1" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} className={fieldClass} />
+          <BranchLocationField value={form.location} onChange={(location) => setForm({ ...form, location })} />
           <PlanChecklist plans={plans} selected={chosen} onToggle={togglePlan} />
           <div className="flex gap-2 pt-1">
             <button type="submit" disabled={saving} className={primaryBtn}>{saving ? 'Saving...' : 'Save Changes'}</button>

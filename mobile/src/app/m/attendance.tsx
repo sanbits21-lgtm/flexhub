@@ -58,7 +58,7 @@ export default function Attendance() {
       <Section title="Recent" />
       <Card style={{ paddingVertical: 4 }}>
         {records.filter((r) => !inside.includes(r)).slice(0, 25).map((r, i, arr) => (
-          <Row key={r._id} title={r.memberId?.name ?? 'Member'} subtitle={r.checkOutAt ? `${fmtDateTime(r.checkInAt)} to ${fmtDateTime(r.checkOutAt)}` : `${fmtDateTime(r.checkInAt)} (no check-out recorded)`} right={<Pill label={r.method} tone="neutral" />} last={i === arr.length - 1} />
+          <Row key={r._id} title={r.memberId?.name ?? 'Member'} subtitle={r.checkOutAt ? `${fmtDateTime(r.checkInAt)} to ${fmtDateTime(r.checkOutAt)}` : `${fmtDateTime(r.checkInAt)} (no check-out recorded)`} right={<Pill label={r.method === 'geo' ? 'phone location' : r.method} tone="neutral" />} last={i === arr.length - 1} />
         ))}
       </Card>
     </Screen>

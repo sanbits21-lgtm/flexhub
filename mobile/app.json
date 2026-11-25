@@ -65,6 +65,16 @@
           "backgroundColor": "#0A0C10"
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "FitzyClub uses your location only to check you in when you arrive at your gym. Your position is never saved.",
+          "locationWhenInUsePermission": "FitzyClub uses your location only to check you in when you tap I'm at the gym. Your position is never saved.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
       "expo-sharing",
       "expo-status-bar"
     ],

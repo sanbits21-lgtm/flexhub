@@ -111,6 +111,12 @@ const FEATURE_REGISTRY = {
     category: 'feature',
     default: false,
   },
+  'features:geoCheckIn': {
+    label: 'Check-in by phone location',
+    description: 'Members who opt in are checked in when their phone is near the gym (a tap in the member web app, or automatically in the mobile app). Needs the branch location to be set. The position of the member is checked on the server and never stored.',
+    category: 'feature',
+    default: false,
+  },
   'features:whatsappReminders': {
     label: 'WhatsApp renewal reminders',
     description: 'A one-tap "remind on WhatsApp" button for expiring and expired members in the staff app. Opens WhatsApp with a ready-made message; nothing is sent automatically.',

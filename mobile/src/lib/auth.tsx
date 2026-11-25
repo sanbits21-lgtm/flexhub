@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, api, setRefresher, setToken, setUnauthorizedHandler } from './api';
 import { store } from './storage';
+import { stopWatching } from './geofence';
 
 export type Role = 'member' | 'trainer' | 'branch-manager' | 'tenant-admin';
 export const isManagerRole = (r: Role | null): r is 'branch-manager' | 'tenant-admin' => r === 'branch-manager' || r === 'tenant-admin';
@@ -57,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const refreshToken = await store.get(REFRESH_KEY).catch(() => null);
     if (refreshToken) api.post(roleRef.current === 'member' ? '/member-auth/logout' : '/auth/logout', { refreshToken }).catch(() => {});
     roleRef.current = null;
+    void stopWatching(); // stop watching for arrival: a signed-out phone must not keep checking anyone in
     setToken(null);
     await Promise.all([TOKEN_KEY, ROLE_KEY, NAME_KEY, REFRESH_KEY].map((k) => store.del(k).catch(() => {})));
     setRole(null);
