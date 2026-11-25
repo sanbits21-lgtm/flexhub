@@ -18,6 +18,7 @@ const ghostBtn = 'border rounded px-4 py-2 dark:border-gray-600 dark:text-gray-1
 const DURATIONS = [['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['half_yearly', 'Half-yearly'], ['yearly', 'Yearly']];
 const NEW_FIELD = '__new__';
 const NEW_PLAN = '__newplan__';
+const NEW_BATCH = '__newbatch__';
 const DURATION_LABEL = Object.fromEntries(DURATIONS);
 const rupees = (n) => `\u20B9${Number(n).toLocaleString('en-IN')}`;
 const errorMessage = (err) => err?.response?.data?.message || err?.message || 'Something went wrong. Please try again.';
@@ -48,6 +49,7 @@ export default function BulkUploadMembersModal({
   const [planDrafts, setPlanDrafts] = useState({}); // lower-cased plan name -> { durationUnit, price, busy, error }
   const [planChoices, setPlanChoices] = useState({}); // lower-cased file plan name -> plan id, NO_PLAN, or NEW_PLAN (creating one)
   const [batchPlanId, setBatchPlanId] = useState('');
+  const [batchDraft, setBatchDraft] = useState(null); // a plan being created for everyone: { name, durationUnit, price, busy, error }
   const [existing, setExisting] = useState({ rows: new Map(), failed: false }); // row index -> name of the member who has that phone
   const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -65,7 +67,7 @@ export default function BulkUploadMembersModal({
 
   const reset = () => {
     setStep('upload'); setFileName(''); setHeaders([]); setRawRows([]); setTargets([]); setFieldDraft(null);
-    setPlanDrafts({}); setPlanChoices({}); setBatchPlanId(''); setExisting({ rows: new Map(), failed: false });
+    setPlanDrafts({}); setPlanChoices({}); setBatchPlanId(''); setBatchDraft(null); setExisting({ rows: new Map(), failed: false });
     setSkipDuplicates(true); setResult(null); setParseError(''); setImportError('');
     setTables([]); setIncluded({}); setTableBranch({}); setQueue([]); setQi(0); setDone([]);
   };
@@ -93,7 +95,7 @@ export default function BulkUploadMembersModal({
     const offered = new Set(forBranch.map((p) => p._id));
     setPlanChoices(same ? Object.fromEntries(Object.entries(carry.planChoices).filter(([, v]) => v === NO_PLAN || offered.has(v))) : {});
     setBatchPlanId(same && offered.has(carry.batchPlanId) ? carry.batchPlanId : '');
-    setFieldDraft(null); setPlanDrafts({}); setExisting({ rows: new Map(), failed: false });
+    setFieldDraft(null); setPlanDrafts({}); setBatchDraft(null); setExisting({ rows: new Map(), failed: false });
     setSkipDuplicates(true); setResult(null); setImportError('');
     setStep('map');
   };
@@ -224,6 +226,22 @@ export default function BulkUploadMembersModal({
     }
   };
 
+  // A plan made here for every member without one of their own (the file has no plan column, or some rows leave it blank).
+  const createBatchPlan = async () => {
+    const d = batchDraft;
+    if (!d.name.trim()) { setBatchDraft({ ...d, error: 'Give the plan a name.' }); return; }
+    if (d.price === '' || Number(d.price) < 0 || Number.isNaN(Number(d.price))) { setBatchDraft({ ...d, error: 'Enter the price.' }); return; }
+    setBatchDraft({ ...d, busy: true, error: '' });
+    try {
+      const { data } = await membershipPlansAPI.create({ name: d.name.trim(), durationUnit: d.durationUnit, price: Number(d.price) });
+      onPlanCreated(data);
+      setBatchPlanId(data._id);
+      setBatchDraft(null);
+    } catch (err) {
+      setBatchDraft({ ...d, busy: false, error: errorMessage(err) });
+    }
+  };
+
   const tooMany = rows.length > MAX_ROWS;
   const planBlocked = undecided.length > 0 || filePlans.some((fp) => planChoices[fp.key] === NEW_PLAN && !planMap[fp.key]);
   const skipped = skipDuplicates ? duplicateRows.size : 0;
@@ -232,7 +250,7 @@ export default function BulkUploadMembersModal({
     () => paymentSummary(rows, branchPlans, (r, i) => r.name && r.phone && !(skipDuplicates && duplicateRows.has(i))),
     [rows, branchPlans, skipDuplicates, duplicateRows],
   );
-  const canImport = !submitting && missingRequired.length === 0 && !tooMany && !planBlocked && !fieldDraft && willImport > 0;
+  const canImport = !submitting && missingRequired.length === 0 && !tooMany && !planBlocked && !fieldDraft && !batchDraft && willImport > 0;
 
   const handleImport = async () => {
     setSubmitting(true);
@@ -417,11 +435,15 @@ export default function BulkUploadMembersModal({
             )}
           </section>
 
-          {/* Plans named in the file: each is matched to one of the gym's plans */}
-          {planCol !== -1 && (
-            <section aria-label="Plans">
-              <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">2. Match your plans</h3>
-              {filePlans.length === 0 ? (
+          {/* Plans: named in the file (each matched to one of the gym's plans), and/or one for everyone without one */}
+          <section aria-label="Plans">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{planCol !== -1 && filePlans.length > 0 ? '2. Match your plans' : '2. Plan'}</h3>
+              {planCol === -1 ? (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Your file has no plan column. Choose a plan for everyone below{canCreate ? ', or create one' : ''}, or import without plans.
+                  {branchPlans.length === 0 && ' This branch has no plans yet.'}
+                </p>
+              ) : filePlans.length === 0 ? (
                 <p className="text-xs text-gray-500 dark:text-gray-400">The plan column is empty. Pick a plan below for everyone, or import without plans.</p>
               ) : (
                 <>
@@ -487,23 +509,48 @@ export default function BulkUploadMembersModal({
                 </>
               )}
               <div className="mt-3">
-                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Plan for rows with no plan in the file (optional)</label>
-                <select value={batchPlanId} onChange={(e) => setBatchPlanId(e.target.value)} className={`${inputClass} w-full sm:w-1/2`}>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{planCol === -1 ? 'Plan for everyone in this file (optional)' : 'Plan for rows with no plan in the file (optional)'}</label>
+                <select
+                  aria-label="Plan for members without one of their own"
+                  value={batchDraft ? NEW_BATCH : batchPlanId}
+                  onChange={(e) => {
+                    if (e.target.value === NEW_BATCH) setBatchDraft({ name: '', durationUnit: 'monthly', price: '', busy: false, error: '' });
+                    else { setBatchDraft(null); setBatchPlanId(e.target.value); }
+                  }}
+                  className={`${inputClass} w-full sm:w-1/2`}
+                >
                   <option value="">— None —</option>
                   {branchPlans.map((p) => <option key={p._id} value={p._id}>{p.name} ({rupees(p.price)})</option>)}
+                  {canCreate && <option value={NEW_BATCH}>+ Create a new plan…</option>}
                 </select>
+                {!canCreate && branchPlans.length === 0 && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">There are no plans yet. Ask the gym owner to create one, or import without plans.</p>}
+                {batchDraft && (
+                  <div className="mt-2 rounded border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-3 space-y-2">
+                    <div className="text-xs font-medium text-gray-700 dark:text-gray-200">New plan, given to every member who has none</div>
+                    <div className="flex flex-wrap gap-2 items-center">
+                      <input aria-label="New plan name" maxLength={60} placeholder="Plan name, e.g. Monthly" value={batchDraft.name} onChange={(e) => setBatchDraft({ ...batchDraft, name: e.target.value })} className={`${inputClass} w-48`} />
+                      <select aria-label="Length of the new plan" value={batchDraft.durationUnit} onChange={(e) => setBatchDraft({ ...batchDraft, durationUnit: e.target.value })} className={inputClass}>
+                        {DURATIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+                      </select>
+                      <input aria-label="Price of the new plan" type="number" min="0" placeholder="Price ₹" value={batchDraft.price} onChange={(e) => setBatchDraft({ ...batchDraft, price: e.target.value })} className={`${inputClass} w-28`} />
+                      <button type="button" onClick={createBatchPlan} disabled={batchDraft.busy} className={`${primaryBtn} text-sm py-1`}>{batchDraft.busy ? 'Creating...' : 'Create plan'}</button>
+                      <button type="button" onClick={() => setBatchDraft(null)} className={`${ghostBtn} text-sm py-1`}>Cancel</button>
+                    </div>
+                    {batchDraft.error && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{batchDraft.error}</p>}
+                    <p className="text-xs text-gray-400 dark:text-gray-500">The plan is added to your gym's plans, offered at every branch. Each member who gets it is recorded with one cash payment at its price.</p>
+                  </div>
+                )}
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
                 {payments.count > 0
                   ? <>This import records <span className="font-medium">{payments.count}</span> cash payment{payments.count === 1 ? '' : 's'} totalling <span className="font-medium">{rupees(payments.total)}</span>, one for each member who gets a plan, at the plan's price. Check the plans above are right before importing.</>
                   : 'No member gets a plan, so no payments are recorded.'}
               </p>
-            </section>
-          )}
+          </section>
 
           {/* Checks before anything is written */}
           <section aria-label="Checks">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{planCol !== -1 ? '3' : '2'}. Check</h3>
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">3. Check</h3>
             <ul className="text-xs space-y-1">
               {incomplete > 0 && <li className="text-amber-700 dark:text-amber-400">{incomplete} row(s) are missing a name or phone and will be skipped.</li>}
               {duplicateRows.size > 0 && (
@@ -566,6 +613,7 @@ export default function BulkUploadMembersModal({
             <button type="button" onClick={() => (tables.length > 1 && qi === 0 ? setStep('tables') : reset())} className={ghostBtn}>Back</button>
             {planBlocked && <span className="text-xs text-amber-700 dark:text-amber-400">Choose a plan for every name above ({undecided.length} left), or pick “Import without a plan”.</span>}
             {fieldDraft && <span className="text-xs text-amber-700 dark:text-amber-400">Finish or cancel the new field first.</span>}
+            {batchDraft && <span className="text-xs text-amber-700 dark:text-amber-400">Finish or cancel the new plan first.</span>}
           </div>
         </div>
       )}
