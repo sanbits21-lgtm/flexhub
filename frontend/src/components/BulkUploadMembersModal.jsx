@@ -7,6 +7,7 @@ import {
   BUILTIN_FIELDS, REQUIRED_FIELDS, MAX_ROWS, autoMapTargets, buildRow, customKeyOf, customTarget, downloadSampleSheet,
   guessDuration, repeatedInFile, sampleValues, showCell, suggestType, toPayload,
 } from '../utils/bulkImport';
+import { findTables, headerKey } from '../utils/sheetTables';
 import {
   NO_PLAN, defaultPlanMap, listFilePlans, paymentSummary, plansForBranch, suggestPlan, undecidedPlans,
 } from '../utils/planMapping';
@@ -37,7 +38,7 @@ export default function BulkUploadMembersModal({
   open, onClose, branches, plans, onImported, fixedBranchId,
   memberFields = [], onFieldsChanged = () => {}, onPlanCreated = () => {}, canCreate = false,
 }) {
-  const [step, setStep] = useState('upload'); // upload -> map -> result
+  const [step, setStep] = useState('upload'); // upload -> tables (only when the file holds several) -> map -> result, once per table
   const [branchId, setBranchId] = useState(fixedBranchId || '');
   const [fileName, setFileName] = useState('');
   const [headers, setHeaders] = useState([]);
@@ -53,16 +54,53 @@ export default function BulkUploadMembersModal({
   const [importError, setImportError] = useState('');
   const [result, setResult] = useState(null);
   const [parseError, setParseError] = useState('');
+  // A workbook can hold one table per branch (one tab each, stacked, or side by side). They are found up front, the owner says which
+  // branch each is for, and they are then imported one at a time through the same screens, carrying the column choices along.
+  const [tables, setTables] = useState([]); // found in the file: { id, label, headers, rows, branchId, skipped }
+  const [included, setIncluded] = useState({}); // table id -> true/false
+  const [tableBranch, setTableBranch] = useState({}); // table id -> branch id chosen for it
+  const [queue, setQueue] = useState([]); // the tables being imported, each with its branchId
+  const [qi, setQi] = useState(0); // which of them is on screen
+  const [done, setDone] = useState([]); // finished ones: { label, branchName, result }
 
   const reset = () => {
     setStep('upload'); setFileName(''); setHeaders([]); setRawRows([]); setTargets([]); setFieldDraft(null);
     setPlanDrafts({}); setPlanChoices({}); setBatchPlanId(''); setExisting({ rows: new Map(), failed: false });
     setSkipDuplicates(true); setResult(null); setParseError(''); setImportError('');
+    setTables([]); setIncluded({}); setTableBranch({}); setQueue([]); setQi(0); setDone([]);
   };
   const handleClose = () => {
     // Mapping columns and plans takes a while and nothing is saved yet: ask before throwing it away.
     if (step === 'map' && !window.confirm('Close without importing?\nYour column mapping will be lost and no members will be added.')) return;
+    if (step === 'result' && qi < queue.length - 1 && !window.confirm(`${queue.length - 1 - qi} more table(s) in this file have not been imported yet.\nClose anyway?`)) return;
     reset(); setBranchId(fixedBranchId || ''); onClose();
+  };
+
+  const branchName = (id) => branches.find((b) => b._id === id)?.name || '';
+  const headerWords = useMemo(() => BUILTIN_FIELDS.flatMap((f) => f.aliases), []);
+
+  // Opens one table of the file in the column-matching screen. `carry` is the previous table's choices: when the next table has the
+  // same columns they are reused, so a workbook of identical tabs is matched once.
+  const openTable = (table, carry) => {
+    const forBranch = plansForBranch(plans, table.branchId);
+    const same = carry && carry.key === headerKey(table.headers);
+    setBranchId(table.branchId);
+    setFileName(table.label);
+    setHeaders(table.headers);
+    setRawRows(table.rows);
+    setTargets(same ? carry.targets : autoMapTargets(table.headers, memberFields));
+    // plan choices are plan ids: keep only the ones this branch offers
+    const offered = new Set(forBranch.map((p) => p._id));
+    setPlanChoices(same ? Object.fromEntries(Object.entries(carry.planChoices).filter(([, v]) => v === NO_PLAN || offered.has(v))) : {});
+    setBatchPlanId(same && offered.has(carry.batchPlanId) ? carry.batchPlanId : '');
+    setFieldDraft(null); setPlanDrafts({}); setExisting({ rows: new Map(), failed: false });
+    setSkipDuplicates(true); setResult(null); setImportError('');
+    setStep('map');
+  };
+
+  const startQueue = (list) => {
+    setQueue(list); setQi(0); setDone([]);
+    openTable(list[0], null);
   };
 
   const handleFile = async (e) => {
@@ -73,19 +111,32 @@ export default function BulkUploadMembersModal({
     try {
       const buf = await file.arrayBuffer();
       const workbook = XLSX.read(buf, { type: 'array', cellDates: true });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const asRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-      if (asRows.length < 2) throw new Error('File has no data rows below the header.');
-      const [headerRow, ...dataRows] = asRows;
-      const rows = dataRows.filter((r) => r.some((cell) => String(cell).trim() !== ''));
-      setHeaders(headerRow);
-      setRawRows(rows);
-      setTargets(autoMapTargets(headerRow, memberFields));
-      setStep('map');
+      const sheets = workbook.SheetNames
+        .filter((name, i) => !workbook.Workbook?.Sheets?.[i]?.Hidden)
+        .map((name) => ({ name, rows: XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: '' }) }));
+      const found = findTables(sheets, { branches, headerWords });
+      if (!found.length) throw new Error('Could not find a table of members. It needs a header row with column names like Name and Phone, and at least one row of data below it.');
+
+      // a branch manager imports into their own branch only
+      const branchOf = (t) => (fixedBranchId || t.branchId || '');
+      const chosenBranch = Object.fromEntries(found.map((t) => [t.id, branchOf(t)]));
+      const matchesFixed = (t) => !fixedBranchId || found.length === 1 || t.branchId === fixedBranchId;
+      const included0 = Object.fromEntries(found.map((t) => [t.id, !!chosenBranch[t.id] && matchesFixed(t)]));
+      setTables(found); setTableBranch(chosenBranch); setIncluded(included0);
+      // One table whose branch is already known has nothing to ask: go straight to matching columns.
+      if (found.length === 1 && chosenBranch[found[0].id]) startQueue([{ ...found[0], branchId: chosenBranch[found[0].id] }]);
+      else setStep('tables');
     } catch (err) {
       setParseError(err.message || 'Could not read that file.');
     }
   };
+
+  const pickBranchFor = (id, branch) => {
+    setTableBranch((prev) => ({ ...prev, [id]: branch }));
+    setIncluded((prev) => ({ ...prev, [id]: !!branch }));
+  };
+  const chosenTables = tables.filter((t) => included[t.id]);
+  const tablesReady = chosenTables.length > 0 && chosenTables.every((t) => tableBranch[t.id]);
 
   // Plans this branch may enrol into, and what the file's plan names are mapped to. An exact name match is
   // decided already; every other name waits for a choice (see utils/planMapping.js for why nothing is guessed).
@@ -189,6 +240,7 @@ export default function BulkUploadMembersModal({
     try {
       const { data } = await membersAPI.bulkCreate({ branchId, members: rows.map(toPayload), skipDuplicatePhones: skipDuplicates });
       setResult(data);
+      setDone((prev) => [...prev, { label: queue[qi]?.label || fileName, branchName: branchName(branchId), result: data }]);
       setStep('result');
       onImported();
     } catch (err) {
@@ -196,6 +248,12 @@ export default function BulkUploadMembersModal({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const hasNext = qi < queue.length - 1;
+  const nextTable = () => {
+    openTable(queue[qi + 1], { key: headerKey(headers), targets, planChoices, batchPlanId });
+    setQi(qi + 1);
   };
 
   const downloadFailedCsv = () => {
@@ -216,27 +274,18 @@ export default function BulkUploadMembersModal({
   const previewRows = rawRows.slice(0, 5);
 
   return (
-    <Modal open={open} onClose={handleClose} title="Bulk Upload Members" wide={step === 'map'}>
+    <Modal open={open} onClose={handleClose} title="Bulk Upload Members" wide={step === 'map' || step === 'tables'}>
       {step === 'upload' && (
         <div className="flex flex-col gap-3">
-          {!fixedBranchId && (
-            <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Branch (applies to every row in the file)</label>
-              <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={`${inputClass} w-full`}>
-                <option value="" disabled>Select branch</option>
-                {branches.map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
-              </select>
-            </div>
-          )}
           <div>
             <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">CSV or Excel file (.csv, .xlsx, .xls)</label>
-            <input type="file" accept=".csv,.xlsx,.xls" disabled={!branchId} onChange={handleFile} className={`${inputClass} w-full`} />
-            {!branchId && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Select a branch first.</p>}
+            <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} className={`${inputClass} w-full`} />
           </div>
           {parseError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{parseError}</p>}
           <p className="text-xs text-gray-400 dark:text-gray-500">
-            Export your Google Sheet as .xlsx or .csv (File → Download), then upload it here. On the next screen every
-            column of your file is listed as it is, and you choose what each one becomes. {canCreate && 'Columns with no matching field can become new fields. '}
+            Export your Google Sheet as .xlsx (File → Download), then upload it here. An .xlsx keeps every tab, so a workbook with
+            one table per branch is read whole: it finds each table, and you say which branch each one is for. (A .csv holds only one tab.)
+            Then every column of your file is listed as it is, and you choose what each one becomes. {canCreate && 'Columns with no matching field can become new fields. '}
             Up to {MAX_ROWS} rows per upload.
           </p>
           <button type="button" onClick={() => downloadSampleSheet({ plans, fields: memberFields })} className="text-sm font-medium text-accent-strong hover:underline dark:font-normal dark:text-blue-400 self-start">
@@ -248,9 +297,56 @@ export default function BulkUploadMembersModal({
         </div>
       )}
 
+      {step === 'tables' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-gray-700 dark:text-gray-200">
+            {tables.length === 1 ? 'Found one table in your file.' : `Found ${tables.length} tables in your file.`} Tick the ones to import and say which
+            branch each one is for. {fixedBranchId ? 'You can only import into your own branch.' : 'They are imported one after another.'}
+          </p>
+          <ul className="divide-y divide-gray-200 dark:divide-gray-700 border border-gray-200 dark:border-gray-700 rounded">
+            {tables.map((t) => (
+              <li key={t.id} className="p-3 grid grid-cols-1 sm:grid-cols-[auto_1fr_14rem] gap-2 sm:items-center">
+                <input type="checkbox" aria-label={`Import ${t.label}`} checked={!!included[t.id]} disabled={!tableBranch[t.id]}
+                  onChange={(e) => setIncluded((prev) => ({ ...prev, [t.id]: e.target.checked }))} className="mt-1" />
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{t.label}</div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                    {t.rows.length} row{t.rows.length === 1 ? '' : 's'} · {t.headers.filter(Boolean).join(', ')}
+                    {t.skipped > 0 && ` · ${t.skipped} header/total line${t.skipped === 1 ? '' : 's'} ignored`}
+                  </div>
+                </div>
+                {fixedBranchId ? (
+                  <button type="button" onClick={() => pickBranchFor(t.id, included[t.id] ? '' : fixedBranchId)} className="text-sm text-left text-accent-strong hover:underline dark:text-blue-400">
+                    {included[t.id] ? `Into ${branchName(fixedBranchId) || 'your branch'} (tap to leave out)` : 'Import this into my branch'}
+                  </button>
+                ) : (
+                  <select aria-label={`Branch for ${t.label}`} value={tableBranch[t.id] || ''} onChange={(e) => pickBranchFor(t.id, e.target.value)} className={`${inputClass} w-full`}>
+                    <option value="">Which branch?</option>
+                    {branches.map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
+                  </select>
+                )}
+              </li>
+            ))}
+          </ul>
+          {chosenTables.some((t) => t.rows.length > MAX_ROWS) && <p role="alert" className="text-sm text-red-600 dark:text-red-400">A table has more than {MAX_ROWS} rows; the limit is {MAX_ROWS} per table. Split it first.</p>}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button type="button" disabled={!tablesReady} onClick={() => startQueue(chosenTables.map((t) => ({ ...t, branchId: tableBranch[t.id] })))} className={primaryBtn}>
+              Continue with {chosenTables.length} table{chosenTables.length === 1 ? '' : 's'}
+            </button>
+            <button type="button" onClick={reset} className={ghostBtn}>Back</button>
+          </div>
+        </div>
+      )}
+
       {step === 'map' && (
         <div className="flex flex-col gap-5">
-          <p className="text-sm text-gray-500 dark:text-gray-400">{fileName} — {rawRows.length} row(s), {headers.length} column(s).</p>
+          {queue.length > 1 && (
+            <p role="status" className="rounded bg-blue-50 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 text-sm px-3 py-2">
+              Table {qi + 1} of {queue.length}: <span className="font-medium">{queue[qi]?.label}</span> into <span className="font-medium">{branchName(branchId)}</span>.
+              {qi > 0 && ' Columns and plans are carried over from the previous table when they match; check them before importing.'}
+            </p>
+          )}
+          <p className="text-sm text-gray-500 dark:text-gray-400">{fileName} — {rawRows.length} row(s), {headers.length} column(s){queue.length <= 1 && branchName(branchId) ? `, into ${branchName(branchId)}` : ''}.</p>
 
           {/* Column-first: the file's columns exactly as they are, each with a choice. */}
           <section aria-label="Match your columns">
@@ -467,7 +563,7 @@ export default function BulkUploadMembersModal({
             <button type="button" onClick={handleImport} disabled={!canImport} className={primaryBtn}>
               {submitting ? 'Importing...' : `Import ${willImport} Member${willImport === 1 ? '' : 's'}`}
             </button>
-            <button type="button" onClick={reset} className={ghostBtn}>Back</button>
+            <button type="button" onClick={() => (tables.length > 1 && qi === 0 ? setStep('tables') : reset())} className={ghostBtn}>Back</button>
             {planBlocked && <span className="text-xs text-amber-700 dark:text-amber-400">Choose a plan for every name above ({undecided.length} left), or pick “Import without a plan”.</span>}
             {fieldDraft && <span className="text-xs text-amber-700 dark:text-amber-400">Finish or cancel the new field first.</span>}
           </div>
@@ -476,6 +572,7 @@ export default function BulkUploadMembersModal({
 
       {step === 'result' && result && (
         <div className="flex flex-col gap-3">
+          {queue.length > 1 && <p className="text-xs text-gray-500 dark:text-gray-400">Table {qi + 1} of {queue.length}: {queue[qi]?.label} into {branchName(branchId)}</p>}
           <p className="text-sm text-gray-700 dark:text-gray-200">
             <span className="text-green-600 dark:text-green-400 font-medium">{result.succeeded} imported</span>
             {result.failed > 0 && <> · <span className="text-red-600 dark:text-red-400 font-medium">{result.failed} not imported</span></>}
@@ -504,9 +601,23 @@ export default function BulkUploadMembersModal({
               </button>
             </>
           )}
+          {!hasNext && done.length > 1 && (
+            <div className="rounded border border-gray-200 dark:border-gray-700 p-3 text-sm text-gray-700 dark:text-gray-200">
+              <div className="font-medium mb-1">All tables</div>
+              <ul className="space-y-0.5">
+                {done.map((d, i) => (
+                  <li key={i}>{d.label} into {d.branchName}: <span className="text-green-700 dark:text-green-400">{d.result.succeeded} imported</span>{d.result.failed > 0 && <>, <span className="text-red-600 dark:text-red-400">{d.result.failed} not imported</span></>}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="flex gap-2 pt-2">
-            <button type="button" onClick={handleClose} className={primaryBtn}>Done</button>
-            <button type="button" onClick={reset} className={ghostBtn}>Upload Another File</button>
+            {hasNext
+              ? <button type="button" onClick={nextTable} className={primaryBtn}>Next table: {queue[qi + 1]?.label}</button>
+              : <button type="button" onClick={handleClose} className={primaryBtn}>Done</button>}
+            {hasNext
+              ? <button type="button" onClick={handleClose} className={ghostBtn}>Stop here</button>
+              : <button type="button" onClick={reset} className={ghostBtn}>Upload Another File</button>}
           </div>
         </div>
       )}
