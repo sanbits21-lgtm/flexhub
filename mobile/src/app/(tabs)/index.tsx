@@ -6,6 +6,7 @@ import ManagerHome from '../../screens/ManagerHome';
 import { api, type MySessions, type NoticesResponse, type Profile, type Summary } from '../../lib/api';
 import { isManagerRole, useAuth } from '../../lib/auth';
 import { cap, daysUntil, fmtDate } from '../../lib/format';
+import { renewalNudge } from '../../lib/renewalNudge';
 import { useLoad } from '../../lib/hooks';
 import { colors } from '../../lib/theme';
 import { dayKey, dayLabel, fmtRange } from '../../lib/time';
@@ -39,6 +40,7 @@ function MemberHome() {
   const summary = data?.summary;
   const left = daysUntil(summary?.membershipEnd);
   const expired = summary?.membershipStatus === 'expired' || (left !== null && left < 0);
+  const nudge = summary ? renewalNudge({ end: summary.membershipEnd, status: summary.membershipStatus }) : null;
   const incomplete = profile && (!profile.fitnessGoal || !profile.weightKg || !profile.heightCm);
 
   const now = Date.now();
@@ -65,7 +67,7 @@ function MemberHome() {
         <Stat label="Status" value={cap(expired ? 'expired' : summary?.membershipStatus ?? '-')} tone={expired ? 'danger' : 'success'} hint={profile?.memberCode} />
       </StatGrid>
 
-      {expired && <Banner tone="warn">Your membership has ended. Renew at the front desk to keep training.</Banner>}
+      {nudge && <Banner tone="warn">{nudge.text}</Banner>}
 
       {data?.notices && data.notices.items.length > 0 && (
         <Card>

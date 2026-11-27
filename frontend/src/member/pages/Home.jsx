@@ -5,6 +5,7 @@ import { useLoad } from '../useLoad';
 import Avatar from '../Avatar';
 import { Banner, Card, Hero, Icon, ICONS, LoadState, Loading, Muted, Pill, Row, Screen, Section, Stat } from '../ui';
 import { cap, dayKey, dayLabel, daysUntil, fmtDate, fmtRange } from '../format';
+import { renewalNudge } from '../renewalNudge';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -27,6 +28,7 @@ export default function Home() {
   const { profile, summary, sessions, notices } = data || {};
   const left = daysUntil(summary?.membershipEnd);
   const expired = summary?.membershipStatus === 'expired' || (left !== null && left < 0);
+  const nudge = summary ? renewalNudge({ end: summary.membershipEnd, status: summary.membershipStatus }) : null;
   const incomplete = profile && (!profile.fitnessGoal || !profile.weightKg || !profile.heightCm);
 
   const now = Date.now();
@@ -57,7 +59,7 @@ export default function Home() {
         <Stat label="Status" value={cap(expired ? 'expired' : summary?.membershipStatus ?? '-')} tone={expired ? 'danger' : 'success'} hint={profile?.memberCode} />
       </div>
 
-      {expired && <Banner tone="warn">Your membership has ended. Renew at the front desk to keep training.</Banner>}
+      {nudge && <Banner tone="warn">{nudge.text}</Banner>}
 
       {notices?.items?.length > 0 && (
         <Link to="/member/notices" className="block">
