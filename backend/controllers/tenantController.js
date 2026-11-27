@@ -283,10 +283,19 @@ exports.getFeatures = async (req, res) => {
 };
 
 exports.updateFeatures = async (req, res) => {
-  const updates = req.body.features || {};
+  const updates = req.body.features === undefined ? {} : req.body.features;
+  if (updates === null || typeof updates !== 'object' || Array.isArray(updates)) {
+    return res.status(400).json({ message: 'features must be an object of { feature: true | false | null }' });
+  }
   const unknown = Object.keys(updates).filter((key) => !FEATURE_REGISTRY[key]);
   if (unknown.length) {
     return res.status(400).json({ message: `Unknown feature key(s): ${unknown.join(', ')}` });
+  }
+  // Strictly true, false, or null. Anything else used to be coerced (the text "false" is truthy, so it would have switched a
+  // feature ON), which is the wrong way for a release switch to fail. Nothing is applied unless every value is valid.
+  const notSwitches = Object.entries(updates).filter(([, v]) => v !== true && v !== false && v !== null).map(([k]) => k);
+  if (notSwitches.length) {
+    return res.status(400).json({ message: `Use true, false or null (back to the default) for: ${notSwitches.join(', ')}` });
   }
 
   // Full document, not .select('features') — tenant.save() below runs full schema
@@ -297,7 +306,9 @@ exports.updateFeatures = async (req, res) => {
 
   const before = resolveFeatures(tenant);
   for (const [key, value] of Object.entries(updates)) {
-    tenant.features.set(key, !!value);
+    // null removes this gym's override, so it follows the platform default again (including any later change to that default)
+    if (value === null) tenant.features.delete(key);
+    else tenant.features.set(key, value);
   }
   await tenant.save();
   const after = resolveFeatures(tenant);

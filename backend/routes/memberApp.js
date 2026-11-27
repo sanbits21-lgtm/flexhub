@@ -31,13 +31,14 @@ router.get('/trainers', c.listTrainers);
 router.get('/sessions', c.mySessions);
 router.post('/sessions/:id/cancel', requireFeature('features:personalTraining'), c.cancelMySession);
 router.get('/pass', requireFeature('features:qrCheckIn'), c.pass);
-// Check-in by the phone's location: opt-in, and the position is checked on the server and never stored.
-router.get('/geo', requireFeature('features:geoCheckIn'), c.geoStatus);
-router.put('/geo', requireFeature('features:geoCheckIn'), c.setGeoOptIn);
-router.post('/geo/check-in', requireFeature('features:geoCheckIn'), c.geoCheckIn);
-router.post('/geo/arrive', requireFeature('features:geoCheckIn'), c.geoArrive);
-router.post('/geo/confirm', requireFeature('features:geoCheckIn'), c.geoConfirm);
-router.post('/geo/check-out', requireFeature('features:geoCheckIn'), c.geoCheckOut);
+// Check-in by the phone's location: opt-in, and the position is checked on the server and never stored. It records attendance, so it
+// also needs the gym's attendance switch on (with attendance off there is no useful half-enabled state, as for the QR scan).
+router.get('/geo', requireFeature('features:geoCheckIn'), requireFeature('pages:attendance'), c.geoStatus);
+router.put('/geo', requireFeature('features:geoCheckIn'), requireFeature('pages:attendance'), c.setGeoOptIn);
+router.post('/geo/check-in', requireFeature('features:geoCheckIn'), requireFeature('pages:attendance'), c.geoCheckIn);
+router.post('/geo/arrive', requireFeature('features:geoCheckIn'), requireFeature('pages:attendance'), c.geoArrive);
+router.post('/geo/confirm', requireFeature('features:geoCheckIn'), requireFeature('pages:attendance'), c.geoConfirm);
+router.post('/geo/check-out', requireFeature('features:geoCheckIn'), requireFeature('pages:attendance'), c.geoCheckOut);
 router.get('/payments', requireFeature('features:memberPayments'), c.myPayments);
 router.get('/plans', c.getPlans);
 router.get('/notices', notices.list);

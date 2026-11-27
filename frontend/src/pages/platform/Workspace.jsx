@@ -10,6 +10,8 @@ export default function Workspace() {
   const [tenantName, setTenantName] = useState('');
   const [registry, setRegistry] = useState({});
   const [resolved, setResolved] = useState({});
+  const [overrides, setOverrides] = useState({}); // the flags this gym deviates from the platform default on
+  const [error, setError] = useState('');
   // Pending edits, applied to `resolved` on save — kept separate so Save/Cancel is a
   // single obvious action instead of every checkbox writing through immediately.
   const [draft, setDraft] = useState({});
@@ -20,6 +22,7 @@ export default function Workspace() {
     setTenantName(res.data.tenantName);
     setRegistry(res.data.registry);
     setResolved(res.data.resolved);
+    setOverrides(res.data.overrides || {});
     setDraft(res.data.resolved);
   });
   useEffect(() => { load(); }, [id]);
@@ -33,14 +36,31 @@ export default function Workspace() {
     );
     if (Object.keys(changes).length === 0) return;
     setSaving(true);
+    setError('');
     try {
       const { data } = await tenantsAPI.updateFeatures(id, changes);
       setResolved(data.resolved);
+      setOverrides(data.overrides || {});
       setDraft(data.resolved);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Could not save. Nothing was changed.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Back to the platform default: the gym's own setting is removed, so it follows the default again (even if that changes later).
+  const useDefault = async (key) => {
+    setError('');
+    try {
+      const { data } = await tenantsAPI.updateFeatures(id, { [key]: null });
+      setResolved(data.resolved);
+      setOverrides(data.overrides || {});
+      setDraft(data.resolved);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Could not reset. Nothing was changed.');
     }
   };
 
@@ -80,6 +100,16 @@ export default function Workspace() {
                 <span>
                   <span className="block text-sm text-gray-900 dark:text-gray-100">{registry[key].label}</span>
                   <span className="block text-xs text-gray-500 dark:text-gray-400">{registry[key].description}</span>
+                  <span className="block text-xs mt-0.5 text-gray-500 dark:text-gray-400">
+                    {key in overrides
+                      ? (
+                        <>
+                          Set for this gym ({overrides[key] ? 'on' : 'off'}); platform default is {registry[key].default ? 'on' : 'off'}.{' '}
+                          <button type="button" disabled={hasChanges} onClick={() => useDefault(key)} className="text-accent-strong hover:underline dark:text-blue-400 disabled:opacity-50 disabled:no-underline">Use the default</button>
+                        </>
+                      )
+                      : `Following the platform default (${registry[key].default ? 'on' : 'off'}).`}
+                  </span>
                 </span>
               </label>
             ))}
@@ -100,6 +130,7 @@ export default function Workspace() {
             </button>
           )}
           {saved && <span className="text-sm text-green-600 dark:text-green-400">Saved.</span>}
+          {error && <span role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</span>}
         </div>
       </form>
     </div>
