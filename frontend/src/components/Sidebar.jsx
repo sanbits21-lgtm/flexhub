@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
   BarChart3, Building, Building2, CalendarCheck, CreditCard, Dumbbell, LayoutDashboard, Landmark, Package, Palette,
-  QrCode, ScrollText, Settings, ShieldCheck, Star, Tags, UserCog, Users, Wallet, X, Sparkles, ChevronLeft, ChevronRight, Megaphone, Receipt, Banknote, Gem, BadgeCheck, ScanLine,
+  QrCode, ScrollText, Settings, ShieldCheck, Star, Tags, UserCog, Users, Wallet, X, Sparkles, ChevronLeft, ChevronRight, Megaphone, MessageCircle, Receipt, Banknote, Gem, BadgeCheck, ScanLine,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import BrandLogo from './BrandLogo';
@@ -44,6 +44,7 @@ const NAV_BY_ROLE = {
     { to: '/expenses', label: 'Expenses', icon: Receipt, feature: 'pages:expenses' },
     { to: '/payroll', label: 'Payroll', icon: Banknote, feature: 'pages:expenses' },
     { to: '/announcements', label: 'Announcements', icon: Megaphone, feature: 'features:announcements' },
+    { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, feature: 'features:whatsappBulk' },
     { to: '/reports', label: 'Reports', icon: BarChart3 },
     { to: '/billing', label: 'Billing', icon: Gem },
     { to: '/payment-settings', label: 'Payment Settings', icon: Landmark },
@@ -60,6 +61,7 @@ const NAV_BY_ROLE = {
     { to: '/payments', label: 'Payments', icon: CreditCard },
     { to: '/expenses', label: 'Expenses', icon: Receipt, feature: 'pages:expenses' },
     { to: '/announcements', label: 'Announcements', icon: Megaphone, feature: 'features:announcements' },
+    { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, feature: 'features:whatsappBulk' },
   ],
   trainer: [
     { to: '/my-members', label: 'My Members', icon: Users },

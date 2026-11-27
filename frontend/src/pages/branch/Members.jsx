@@ -8,6 +8,7 @@ import DataTable from '../../components/DataTable';
 import Modal from '../../components/Modal';
 import { phoneProps } from '../../utils/phone';
 import WelcomeCard from '../../components/WelcomeCard';
+import WhatsAppRemindModal from '../../components/WhatsAppRemindModal';
 import { needsReminder, renewalMessage } from '../../utils/renewalReminder';
 import { whatsappLink } from '../../utils/welcomeCard';
 import MemberPhoto from '../../components/MemberPhoto';
@@ -69,6 +70,8 @@ export default function Members() {
   const canAssignTrainer = useFeature('features:trainerAssignment');
   const canShowPersonalDetails = useFeature('fields:memberPersonalDetails');
   const canRemind = useFeature('features:whatsappReminders');
+  const canBulkWhatsApp = useFeature('features:whatsappBulk');
+  const [showRemind, setShowRemind] = useState(false);
   const [searchParams] = useSearchParams();
   const urlBranchId = searchParams.get('branchId');
   const urlSearch = (searchParams.get('search') || '').slice(0, 60);
@@ -379,6 +382,7 @@ export default function Members() {
       gender: member.gender || '',
       membershipStatus: member.membershipStatus,
       isActive: member.isActive,
+      whatsappOptOut: !!member.whatsappOptOut,
       assignedTrainerId: member.assignedTrainerId || '',
       customFields: Object.fromEntries(memberFields.map((f) => [f.key, toInputValue(f, member.customFields?.[f.key])])),
     });
@@ -427,20 +431,24 @@ export default function Members() {
           Members{total !== null && <span className="text-gray-500 dark:text-gray-400 font-normal"> ({total})</span>}
         </h1>
         <div className="flex items-center gap-2 shrink-0">
+          {canRemind && (
+            <button onClick={() => setShowRemind(true)} className={`${toolBtn} hidden sm:block`}>WhatsApp reminders</button>
+          )}
           {canBulkUpload && (
             <button onClick={() => setShowBulkModal(true)} className={`${toolBtn} hidden sm:block`}>Bulk Upload</button>
           )}
           <button onClick={openAddModal} className="bg-accent-strong text-white rounded-xl px-4 py-2 text-sm sm:text-base dark:bg-accent dark:text-accent-ink dark:font-semibold dark:hover:bg-accent-hover">
             <span className="sm:hidden">+ Add</span><span className="hidden sm:inline">+ Add Member</span>
           </button>
-          {canBulkUpload && (
+          {(canBulkUpload || canRemind) && (
             <div ref={menuRef} className="relative sm:hidden">
               <button type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} className={`${toolBtn} px-2.5`}>
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
               </button>
               {menuOpen && (
                 <div role="menu" className="absolute right-0 mt-1 z-20 min-w-40 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg py-1">
-                  <button role="menuitem" onClick={() => { setMenuOpen(false); setShowBulkModal(true); }} className="block w-full text-left px-4 py-2 text-sm text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700">Bulk Upload</button>
+                  {canRemind && <button role="menuitem" onClick={() => { setMenuOpen(false); setShowRemind(true); }} className="block w-full text-left px-4 py-2 text-sm text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700">WhatsApp reminders</button>}
+                  {canBulkUpload && <button role="menuitem" onClick={() => { setMenuOpen(false); setShowBulkModal(true); }} className="block w-full text-left px-4 py-2 text-sm text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700">Bulk Upload</button>}
                 </div>
               )}
             </div>
@@ -890,6 +898,12 @@ export default function Members() {
               <input type="checkbox" checked={editForm.isActive} onChange={(e) => setEditForm({ ...editForm, isActive: e.target.checked })} />
               Active
             </label>
+            {(canRemind || canBulkWhatsApp) && (
+              <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                <input type="checkbox" checked={!!editForm.whatsappOptOut} onChange={(e) => setEditForm({ ...editForm, whatsappOptOut: e.target.checked })} />
+                Do not message on WhatsApp
+              </label>
+            )}
           </div>
           <CustomFieldInputs fields={memberFields} values={editForm.customFields} onChange={(customFields) => setEditForm({ ...editForm, customFields })} className="grid grid-cols-2 sm:grid-cols-3 gap-3" />
           <div className="flex gap-2">
@@ -960,6 +974,15 @@ export default function Members() {
         rows={members}
       />
       )}
+
+      <WhatsAppRemindModal
+        open={showRemind}
+        onClose={() => setShowRemind(false)}
+        gymName={upiSettings.name}
+        planName={planName}
+        branchId={isTenantAdmin ? (branchFilter || undefined) : undefined}
+        bulkReady={canBulkWhatsApp}
+      />
 
       {total !== null && total > 0 && (
         <div className="flex flex-col items-center gap-2 pb-2 text-sm text-gray-500 dark:text-gray-400">

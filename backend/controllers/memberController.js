@@ -363,7 +363,7 @@ exports.update = async (req, res) => {
   let {
     name, phone, email, dob, gender, emergencyContact,
     membershipPlanId, membershipStart, membershipStatus,
-    assignedTrainerId, isActive,
+    assignedTrainerId, isActive, whatsappOptOut,
   } = req.body;
   if (req.features && req.features['features:trainerAssignment'] === false) assignedTrainerId = undefined;
 
@@ -380,6 +380,7 @@ exports.update = async (req, res) => {
   const update = {
     name, phone, email, dob, gender, emergencyContact,
     membershipPlanId, membershipStart, membershipStatus, assignedTrainerId, isActive,
+    whatsappOptOut: typeof whatsappOptOut === 'boolean' ? whatsappOptOut : undefined,
   };
 
   // Per-key writes, so editing one custom field never overwrites the others; a blank value clears it.

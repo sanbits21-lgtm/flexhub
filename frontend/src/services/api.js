@@ -185,6 +185,17 @@ export const announcementsAPI = {
   putReminders: (data) => api.put('/announcements/reminders', data),
 };
 
+export const whatsappAPI = {
+  status: () => api.get('/whatsapp/status'),
+  save: (data) => api.put('/whatsapp/config', data),
+  disconnect: () => api.delete('/whatsapp/config'),
+  templates: () => api.get('/whatsapp/templates'),
+  test: (data) => api.post('/whatsapp/test', data),
+  preview: (data) => api.post('/whatsapp/preview', data),
+  send: (data) => api.post('/whatsapp/send', data),
+  messages: () => api.get('/whatsapp/messages'),
+};
+
 export const membershipPlansAPI = {
   list: (branchId) => api.get('/membership-plans', { params: branchId ? { branchId } : {} }),
   create: (data) => api.post('/membership-plans', data),

@@ -39,6 +39,7 @@ import Ratings from './pages/branch/Ratings';
 import Expenses from './pages/tenant/Expenses';
 import Payroll from './pages/tenant/Payroll';
 import Announcements from './pages/branch/Announcements';
+import WhatsApp from './pages/branch/WhatsApp';
 import Billing from './pages/tenant/Billing';
 import ScanPass from './pages/branch/ScanPass';
 import PaymentsToConfirm from './pages/platform/PaymentsToConfirm';
@@ -103,6 +104,7 @@ export default function App() {
           <Route path="/billing-orders" element={<RoleRoute allow={['super-admin', 'platform-admin']}><AppLayout><PaymentsToConfirm /></AppLayout></RoleRoute>} />
           <Route path="/expenses" element={<RoleRoute allow={['tenant-admin', 'branch-manager']}><AppLayout><FeatureRoute feature="pages:expenses"><Expenses /></FeatureRoute></AppLayout></RoleRoute>} />
           <Route path="/payroll" element={<RoleRoute allow={['tenant-admin']}><AppLayout><FeatureRoute feature="pages:expenses"><Payroll /></FeatureRoute></AppLayout></RoleRoute>} />
+          <Route path="/whatsapp" element={<RoleRoute allow={['tenant-admin', 'branch-manager']}><AppLayout><FeatureRoute feature="features:whatsappBulk"><WhatsApp /></FeatureRoute></AppLayout></RoleRoute>} />
           <Route path="/announcements" element={<RoleRoute allow={['tenant-admin', 'branch-manager']}><AppLayout><FeatureRoute feature="features:announcements"><Announcements /></FeatureRoute></AppLayout></RoleRoute>} />
           <Route path="/my-members" element={<RoleRoute allow={['trainer']}><AppLayout><MyMembers /></AppLayout></RoleRoute>} />
 

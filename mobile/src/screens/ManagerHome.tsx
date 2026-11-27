@@ -51,6 +51,10 @@ export default function ManagerHome() {
         <Card style={{ paddingVertical: 4 }}><Row icon="qr-code" tone="accent" title="Scan member pass" subtitle="Check members in or out at the front desk" onPress={() => router.push('/m/scan')} last /></Card>
       )}
 
+      {whatsapp && (
+        <Card style={{ paddingVertical: 4 }}><Row icon="logo-whatsapp" tone="accent" title="Remind members on WhatsApp" subtitle="Everyone ending soon or already ended, one tap each" onPress={() => router.push('/m/remind')} last /></Card>
+      )}
+
       <Section title="Renewals to chase" action={<Pressable onPress={() => router.push({ pathname: '/people', params: { filter: 'expiring' } })} hitSlop={14} accessibilityRole="button" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 6 }}><Text style={{ color: colors.link, fontWeight: '700' }}>See all</Text></Pressable>} />
       <Card>
         {renewals.length === 0 ? <Muted>No one is expiring this week. Nice.</Muted> : renewals.map(({ m, expired: ex }, i) => (

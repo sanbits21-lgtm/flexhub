@@ -86,6 +86,8 @@ services:
       TERMS_OPERATOR_NAME: ${TERMS_OPERATOR_NAME:-}
       TERMS_GOVERNING_LAW: ${TERMS_GOVERNING_LAW:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SECRETS_KEY: ${SECRETS_KEY:-}
+      WHATSAPP_DAILY_CAP: ${WHATSAPP_DAILY_CAP:-}
     volumes:
       - uploads:/data/uploads
     read_only: true

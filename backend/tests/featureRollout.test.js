@@ -46,6 +46,7 @@ const PINNED_DEFAULTS = {
   'features:qrCheckIn': false,
   'features:geoCheckIn': false,
   'features:whatsappReminders': false,
+  'features:whatsappBulk': false,
   'features:ratings': false,
   'features:memberPayments': false,
   'rules:blockExpiredCheckIn': true,
@@ -89,7 +90,7 @@ describe('the registry', () => {
 
   it('keeps every brand-new capability OFF until a platform admin turns it on for a gym', () => {
     // These changed what members or staff see when they were added. A new one must start false.
-    for (const key of ['features:qrCheckIn', 'features:geoCheckIn', 'features:whatsappReminders', 'features:ratings', 'features:customSubdomain']) {
+    for (const key of ['features:qrCheckIn', 'features:geoCheckIn', 'features:whatsappReminders', 'features:whatsappBulk', 'features:ratings', 'features:customSubdomain']) {
       expect(FEATURE_REGISTRY[key].default).toBe(false);
     }
   });
@@ -167,6 +168,8 @@ const PROBES = [
   { gates: ['features:qrCheckIn'], as: 'member', method: 'get', url: '/api/member-app/pass' },
   { gates: ['features:geoCheckIn', 'pages:attendance'], as: 'member', method: 'get', url: '/api/member-app/geo' },
   { gates: ['features:geoCheckIn', 'pages:attendance'], as: 'member', method: 'post', url: '/api/member-app/geo/check-in' },
+  { gates: ['features:whatsappBulk'], as: 'admin', method: 'get', url: '/api/whatsapp/config' },
+  { gates: ['features:whatsappBulk'], as: 'manager', method: 'post', url: '/api/whatsapp/preview' },
   { gates: ['features:memberPayments'], as: 'member', method: 'get', url: '/api/member-app/payments' },
 ];
 

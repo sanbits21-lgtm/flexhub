@@ -117,6 +117,12 @@ const FEATURE_REGISTRY = {
     category: 'feature',
     default: false,
   },
+  'features:whatsappBulk': {
+    label: 'WhatsApp bulk messages (the gym\'s own WhatsApp Business account)',
+    description: 'The gym connects its own WhatsApp Business (Cloud API) number and sends renewal reminders to many members at once from the staff website. The gym buys and owns the WhatsApp account and pays Meta per message; FitzyClub stores its credentials encrypted. Off = only the one-by-one WhatsApp links.',
+    category: 'feature',
+    default: false,
+  },
   'features:whatsappReminders': {
     label: 'WhatsApp renewal reminders',
     description: 'A one-tap "remind on WhatsApp" button for expiring and expired members in the staff app. Opens WhatsApp with a ready-made message; nothing is sent automatically.',

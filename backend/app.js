@@ -59,6 +59,9 @@ app.use(cors({
 // member import (hundreds of rows) and a profile photo (base64, up to 1 MB) need more.
 const bigBody = express.json({ limit: '5mb' });
 const smallBody = express.json({ limit: '100kb' });
+// WhatsApp's callbacks are signed over the exact bytes sent, so this parser keeps a copy for the signature check.
+const hookBody = express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = buf; } });
+app.use('/api/whatsapp/hook', hookBody);
 app.use((req, res, next) => (/^\/api\/(members\/bulk|member-app\/me\/photo|profile\/photo|tenant-settings\/branding\/logo|expenses\/[^/]+\/receipt|billing\/orders\/[^/]+\/submit)/.test(req.path) ? bigBody : smallBody)(req, res, next));
 
 // Which gym is this address? (iron.example.com). Before static files so a renamed gym's old
@@ -166,6 +169,7 @@ app.use('/api/pt-sessions', ptSessionRoutes);
 app.use('/api/expenses', require('./routes/expenses'));
 app.use('/api/payroll', require('./routes/payroll'));
 app.use('/api/announcements', require('./routes/announcements'));
+app.use('/api/whatsapp', require('./routes/whatsapp'));
 app.use('/api/billing', require('./routes/billing'));
 app.use('/api/billing-admin', require('./routes/billingAdmin'));
 

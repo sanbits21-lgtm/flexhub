@@ -64,6 +64,9 @@ const PUBLIC = [
   // Only for the reverse proxy, which asks before fetching an HTTPS certificate; it answers with a status code and nothing else.
   /^GET \/internal\/tls-ask$/,
   /^(GET|POST) \/api\/public\//,
+  // Meta's delivery receipts and setup check for a gym's own WhatsApp number: it cannot sign in, so the unguessable id in the address, the
+  // setup token and (when saved) Meta's signature on the body are what protect it.
+  /^(GET|POST) \/api\/whatsapp\/hook\//,
   /^POST \/api\/auth\/(login|refresh|logout|forgot-password|reset-password)$/,
   /^POST \/api\/member-auth\/(login|refresh|logout|forgot-password|reset-password)$/,
 ];

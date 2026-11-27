@@ -39,6 +39,8 @@ const memberSchema = new mongoose.Schema({
   assignedTrainerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   qrCode: { type: String, required: true, unique: true },
   isActive: { type: Boolean, default: true },
+  // "Do not message me on WhatsApp": set by staff, or by the member replying STOP to a gym message. Honoured by every WhatsApp send.
+  whatsappOptOut: { type: Boolean, default: false },
   // The member's own choice to be checked in by their phone's location near the gym. Only the choice and when it was made are
   // kept: where the member is or was is never stored.
   geoCheckIn: {

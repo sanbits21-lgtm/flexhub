@@ -162,6 +162,7 @@ const schemas = {
     membershipStatus: z.enum(MEMBERSHIP_STATUSES).optional(),
     assignedTrainerId: optionalObjectId,
     isActive: z.boolean().optional(),
+    whatsappOptOut: z.boolean().optional(),
   }).passthrough(),
 
   memberRenew: z.object({
