@@ -32,6 +32,21 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  // A platform admin can switch a feature on or off while someone is signed in. Look again whenever the tab comes back into view (at most
+  // every 30 seconds), so the change shows up without signing out and in. The server enforces the switch on every request regardless.
+  useEffect(() => {
+    if (!user) return undefined;
+    let last = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 30000) return;
+      last = Date.now();
+      authAPI.me().then((res) => { setFeatures(res.data.features); if (res.data.subscription) setSubscription(res.data.subscription); }).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
+  }, [user]);
+
   const login = async (email, password) => {
     const res = await authAPI.login(email, password);
     setToken(res.data.token);

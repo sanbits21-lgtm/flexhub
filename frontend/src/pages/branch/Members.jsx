@@ -8,6 +8,8 @@ import DataTable from '../../components/DataTable';
 import Modal from '../../components/Modal';
 import { phoneProps } from '../../utils/phone';
 import WelcomeCard from '../../components/WelcomeCard';
+import { needsReminder, renewalMessage } from '../../utils/renewalReminder';
+import { whatsappLink } from '../../utils/welcomeCard';
 import MemberPhoto from '../../components/MemberPhoto';
 import { fmtDate } from '../../utils/receipt';
 import BulkUploadMembersModal from '../../components/BulkUploadMembersModal';
@@ -66,6 +68,7 @@ export default function Members() {
   const canUseUpi = useFeature('features:upiPayments');
   const canAssignTrainer = useFeature('features:trainerAssignment');
   const canShowPersonalDetails = useFeature('fields:memberPersonalDetails');
+  const canRemind = useFeature('features:whatsappReminders');
   const [searchParams] = useSearchParams();
   const urlBranchId = searchParams.get('branchId');
   const urlSearch = (searchParams.get('search') || '').slice(0, 60);
@@ -930,6 +933,16 @@ export default function Members() {
                 <button onClick={() => setRenewingMember(row)} className="font-medium text-accent-strong hover:underline dark:font-normal dark:text-green-400">
                   {row.membershipPlanId ? 'Renew' : 'Add Plan'}
                 </button>
+                {canRemind && needsReminder(row) && whatsappLink(row.phone, 'x') && (
+                  <a
+                    href={whatsappLink(row.phone, renewalMessage({ name: row.name, gym: upiSettings.name, planName: row.membershipPlanId ? planName(row.membershipPlanId) : '', endsOn: row.membershipEnd }))}
+                    target="_blank" rel="noopener noreferrer"
+                    aria-label={`Remind ${row.name} on WhatsApp`}
+                    className="font-medium text-accent-strong hover:underline dark:font-normal dark:text-green-400"
+                  >
+                    Remind on WhatsApp
+                  </a>
+                )}
                 <button onClick={() => startEdit(row)} className="font-medium text-accent-strong hover:underline dark:font-normal dark:text-blue-400">Edit</button>
                 <button onClick={() => setPlansMember(row)} disabled={!row.isActive} className="font-medium text-accent-strong hover:underline dark:font-normal dark:text-purple-400 disabled:opacity-40 disabled:no-underline">Plans</button>
                 <button onClick={() => setAppAccess({ member: row })} disabled={!row.isActive} className="font-medium text-accent-strong hover:underline dark:font-normal dark:text-gray-300 disabled:opacity-40 disabled:no-underline">App login / reset</button>

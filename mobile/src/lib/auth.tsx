@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, api, setRefresher, setToken, setUnauthorizedHandler } from './api';
+import { AppState } from 'react-native';
 import { store } from './storage';
 import { stopWatching } from './geofence';
 
@@ -88,6 +89,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setReady(true);
     })();
   }, []);
+
+  // A platform admin can switch a feature on or off while someone is signed in. Look again whenever the app comes back to the front
+  // (at most every 30 seconds), so a change shows up without signing out. The server enforces the switch on every request regardless.
+  useEffect(() => {
+    if (!role) return undefined;
+    let last = Date.now();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || Date.now() - last < 30_000) return;
+      last = Date.now();
+      api.get<{ features?: Features }>(role === 'member' ? '/member-auth/me' : '/auth/me').then((r) => setFeatures(r.features ?? {})).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [role]);
 
   const value = useMemo<AuthState>(() => ({
     ready,
