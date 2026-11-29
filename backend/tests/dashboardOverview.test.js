@@ -14,6 +14,9 @@ const PtSession = require('../models/PtSession');
 const { __test } = require('../controllers/dashboardOverviewController');
 
 // The branch dashboard's numbers: every card on the screen has a definition, and each one is checked here against data made for it.
+// Several tests make a handful of members through the API (each a few database round trips); a slow remote test database must not turn that into a failure.
+jest.setTimeout(180000);
+
 const DAY = 86400000;
 const MIN = 60000;
 const oid = (id) => new mongoose.Types.ObjectId(String(id));

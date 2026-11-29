@@ -201,6 +201,8 @@ describe('gym A cannot reach gym B through any route', () => {
       '/api/platform-admins': ['admin', 'tenant'], '/api/packages': ['tenant'], '/api/attendance': ['member', 'attendance'],
       '/api/profile': ['trainer', 'manager', 'admin'], '/api/expenses': ['expense', 'equipment'], '/api/payroll': ['payee', 'trainer'],
       '/api/billing': ['order'], '/api/billing-admin': ['order'], '/api/announcements': ['announcement'], '/api/member-app/notices': ['announcement'],
+      // WhatsApp campaigns are only reachable once a platform switch is on (off in this fixture); a campaign belonging to another gym is attacked directly in whatsappCampaigns.test.js.
+      '/api/whatsapp/campaigns': ['member'], '/api/whatsapp': ['member'],
     };
     const kindsFor = (path) => {
       const prefix = Object.keys(BY_PREFIX).find((p) => path.startsWith(p));
