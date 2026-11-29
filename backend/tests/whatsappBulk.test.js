@@ -134,7 +134,7 @@ describe('connecting the gym\'s own WhatsApp account', () => {
     behave = () => ({ ok: false, status: 401, json: { error: { message: 'Invalid OAuth access token.', code: 190 } } });
     const r = await connect_(B);
     expect(r.status).toBe(400);
-    expect(r.body.message).toMatch(/Invalid OAuth access token/);
+    expect(r.body.message).toMatch(/access token/i); // in plain words, not Meta's developer text
     expect(await WhatsAppConfig.countDocuments({ tenantId: B.tenant._id })).toBe(0);
   });
 
@@ -290,9 +290,9 @@ describe('sending', () => {
     behave = (url, body) => (body?.to === '919876522222' ? { ok: false, status: 400, json: { error: { message: 'Recipient is not a WhatsApp user', code: 131026 } } } : null);
     const r = await send(A, { kind: 'expiring', days: 7 });
     expect(r.body).toMatchObject({ sent: 1, failed: 1 });
-    expect(r.body.results[0].error).toMatch(/not a WhatsApp user/);
+    expect(r.body.results[0].error).toMatch(/not on WhatsApp/i);
     const failed = await WhatsAppMessage.findOne({ tenantId: A.tenant._id, status: 'failed' });
-    expect(failed.error).toMatch(/not a WhatsApp user/);
+    expect(failed.error).toMatch(/not on WhatsApp/i);
     // a failed message does not count as "already reminded": it is tried again next time
     behave = null;
     expect((await send(A, { kind: 'expiring', days: 7 })).body.sent).toBe(1);
@@ -304,7 +304,7 @@ describe('sending', () => {
     const r = await send(A, { kind: 'expiring', days: 7 });
     expect(r.body.sent).toBe(0);
     expect(sends().length).toBeLessThan(8); // it did not keep hammering a dead token
-    expect((await request(app).get('/api/whatsapp/config').set(auth(A.adminToken))).body.lastError).toMatch(/Session has expired/);
+    expect((await request(app).get('/api/whatsapp/config').set(auth(A.adminToken))).body.lastError).toMatch(/access token/i);
   });
 
   it('will not send until members\' consent is confirmed and a template is chosen', async () => {
@@ -462,5 +462,117 @@ describe('members can be taken off the list by staff too', () => {
     expect((await put(false)).status).toBe(200);
     expect((await Member.findById(m._id)).whatsappOptOut).toBe(false);
     expect((await put('yes')).status).toBe(400);
+  });
+});
+
+// ---- appended to whatsappBulk.test.js: scenarios a real gym will hit ----
+
+describe('real-world failures a gym will hit', () => {
+  beforeEach(async () => { await ready(A); await clearMembers(A); await clearMessages(A); calls = []; await WhatsAppConfig.updateOne({ tenantId: A.tenant._id }, { $set: { sendingUntil: null, lastError: '' } }); });
+
+  it('a template that does not match (wrong number of placeholders) stops the send after a few failures instead of failing all of them', async () => {
+    for (let i = 0; i < 12; i += 1) await memberEnding(A, 3, { name: `Person ${i}` });
+    behave = (url, body) => (body ? { ok: false, status: 400, json: { error: { message: 'Number of parameters does not match the expected number of params', code: 132000 } } } : null);
+    const r = await send(A, { kind: 'expiring', days: 7 });
+    expect(r.body.sent).toBe(0);
+    expect(r.body.stoppedReason).toMatch(/template/i);
+    expect(sends().length).toBeLessThan(12); // gave up early: members were not charged-for-nothing or spammed with failed calls
+    expect(r.body.notAttempted).toBeGreaterThan(0);
+  });
+
+  it('turns WhatsApp\'s error codes into something an owner can act on', async () => {
+    await memberEnding(A, 3, { name: 'One' });
+    behave = (url, body) => (body ? { ok: false, status: 400, json: { error: { message: '(#132001) Template name does not exist in the translation', code: 132001 } } } : null);
+    const r = await send(A, { kind: 'expiring', days: 7 });
+    expect(r.body.results[0].error).toMatch(/template.*(not found|approved)|language/i);
+    behave = (url, body) => (body ? { ok: false, status: 400, json: { error: { message: 'Message undeliverable', code: 131026 } } } : null);
+    const r2 = await send(A, { kind: 'expiring', days: 7 });
+    expect(r2.body.results[0].error).toMatch(/not on WhatsApp|cannot receive/i);
+  });
+
+  it('stops when WhatsApp says the gym is sending too fast or has hit its limit, and explains', async () => {
+    for (let i = 0; i < 10; i += 1) await memberEnding(A, 3, { name: `Rate ${i}` });
+    behave = (url, body) => (body ? { ok: false, status: 429, json: { error: { message: 'Too many messages', code: 130429 } } } : null);
+    const r = await send(A, { kind: 'expiring', days: 7 });
+    expect(r.body.stoppedReason).toMatch(/too fast|limit|wait/i);
+    expect(sends().length).toBeLessThan(10);
+  });
+
+  it('two sends at once cannot message the same people twice (a double click)', async () => {
+    for (let i = 0; i < 6; i += 1) await memberEnding(A, 3, { name: `Twice ${i}` });
+    behave = async () => { await new Promise((r) => setTimeout(r, 40)); return null; };
+    const [one, two] = await Promise.all([send(A, { kind: 'expiring', days: 7 }), send(A, { kind: 'expiring', days: 7 })]);
+    const codes = [one.status, two.status].sort();
+    expect(codes).toEqual([200, 409]);
+    const loser = one.status === 409 ? one : two;
+    expect(loser.body.message).toMatch(/already (running|being sent)/i);
+    expect(sends()).toHaveLength(6);
+    // and the lock is released afterwards
+    expect((await send(A, { kind: 'expiring', days: 7, force: true })).status).toBe(200);
+  });
+
+  it('a lock left behind by a crashed send does not block the gym for long', async () => {
+    await WhatsAppConfig.updateOne({ tenantId: A.tenant._id }, { $set: { sendingUntil: new Date(Date.now() - 1000) } });
+    await memberEnding(A, 3, { name: 'After Crash' });
+    expect((await send(A, { kind: 'expiring', days: 7 })).status).toBe(200);
+  });
+
+  it('only sends to numbers that can be a mobile: a 10-digit number must start with 6 to 9', async () => {
+    await memberEnding(A, 3, { name: 'Landline Style', phone: '2212345678' });
+    await memberEnding(A, 3, { name: 'Real Mobile', phone: '9876544441' });
+    const r = await preview(A, { kind: 'expiring', days: 7 });
+    expect(r.body.people.map((p) => p.name)).toEqual(['Real Mobile']);
+    expect(r.body.skipped.noPhone).toBe(1);
+  });
+
+  it('cleans names so WhatsApp does not reject the message (line breaks, tabs, runs of spaces, very long names, empty)', async () => {
+    await memberEnding(A, 3, { name: 'Asha\nKumari   Devi', phone: '9876544442' });
+    await send(A, { kind: 'expiring', days: 7 });
+    const p = sends()[0].body.template.components[0].parameters.map((x) => x.text);
+    expect(p[0]).toBe('Asha');
+    p.forEach((t) => { expect(t).not.toMatch(/[\n\t]| {2,}/); expect(t.length).toBeGreaterThan(0); expect(t.length).toBeLessThanOrEqual(60); });
+    const { __test } = require('../controllers/whatsappController');
+    expect(__test.cleanParam('  A \n\t B   C ')).toBe('A B C');
+    expect(__test.cleanParam('')).toBe('-');
+    expect(__test.cleanParam('x'.repeat(200))).toHaveLength(60);
+  });
+
+  it('"Check connection" re-verifies the saved token with WhatsApp and records the result', async () => {
+    const ok = await request(app).post('/api/whatsapp/config/check').set(auth(A.adminToken)).send({});
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ connected: true, displayPhone: '+91 98765 43210' });
+    expect(ok.body.lastCheckedAt).toBeTruthy();
+    behave = () => ({ ok: false, status: 401, json: { error: { message: 'Error validating access token: Session has expired', code: 190 } } });
+    const bad = await request(app).post('/api/whatsapp/config/check').set(auth(A.adminToken)).send({});
+    expect(bad.status).toBe(400);
+    expect(bad.body.message).toMatch(/expired|access token/i);
+    behave = null;
+    expect((await request(app).get('/api/whatsapp/config').set(auth(A.adminToken))).body.lastError).toMatch(/expired|access token/i);
+    expect((await request(app).post('/api/whatsapp/config/check').set(auth(A.managerToken)).send({})).status).toBe(403);
+  });
+
+  it('a gym whose saved token can no longer be read (the server key changed) is told to reconnect, nothing is sent', async () => {
+    const keep = (await WhatsAppConfig.findOne({ tenantId: A.tenant._id })).tokenEnc;
+    await WhatsAppConfig.updateOne({ tenantId: A.tenant._id }, { $set: { tokenEnc: 'v1:AAAA:AAAA:AAAA' } });
+    await memberEnding(A, 3, { name: 'Key Changed' });
+    const r = await send(A, { kind: 'expiring', days: 7 });
+    expect(r.status).toBe(409);
+    expect(r.body.message).toMatch(/reconnect/i);
+    expect(sends()).toHaveLength(0);
+    await WhatsAppConfig.updateOne({ tenantId: A.tenant._id }, { $set: { tokenEnc: keep } });
+  });
+
+  it('members whose plan was renewed after the preview are not messaged (the send looks again, it does not trust the preview)', async () => {
+    const m = await memberEnding(A, 3, { name: 'Renewed Meanwhile' });
+    const pre = await preview(A, { kind: 'expiring', days: 7 });
+    expect(pre.body.willSend).toBe(1);
+    await Member.updateOne({ _id: m._id }, { $set: { membershipEnd: new Date(Date.now() + 40 * DAY) } });
+    const r = await send(A, { kind: 'expiring', days: 7 });
+    expect(r.body.sent).toBe(0);
+  });
+
+  it('a frozen member who becomes active again is included only when their dates say so', async () => {
+    await memberEnding(A, 3, { name: 'Frozen', set: { membershipStatus: 'frozen' } });
+    expect((await preview(A, { kind: 'expiring', days: 7 })).body.total).toBe(0);
   });
 });

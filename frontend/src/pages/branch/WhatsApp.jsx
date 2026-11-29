@@ -71,6 +71,10 @@ function Connect({ cfg, reload, say }) {
       reload();
     } catch (err) { say('error', errorMessage(err)); } finally { setBusy(false); }
   };
+  const check = async () => {
+    setBusy(true);
+    try { await whatsappAPI.check(); say('ok', 'Your WhatsApp connection is working.'); } catch (err) { say('error', errorMessage(err)); } finally { setBusy(false); reload(); }
+  };
   const disconnect = async () => {
     if (!window.confirm('Disconnect WhatsApp? Your saved access token is deleted and no reminders can be sent until you connect again.')) return;
     await whatsappAPI.disconnect();
@@ -84,7 +88,14 @@ function Connect({ cfg, reload, say }) {
         <div className="text-sm text-gray-700 dark:text-gray-200 space-y-1">
           <p><span className="font-medium">{cfg.verifiedName || 'Connected'}</span> · {cfg.displayPhone} {cfg.quality && <span className={help}>(quality {cfg.quality.toLowerCase()})</span>}</p>
           {cfg.lastError && <p role="alert" className="text-red-600 dark:text-red-400">Last problem: {cfg.lastError} Paste a new access token below to reconnect.</p>}
-          <button type="button" onClick={disconnect} className="text-red-600 dark:text-red-400 hover:underline text-sm">Disconnect</button>
+          <p className={help}>
+            {cfg.lastCheckedAt ? `Last checked ${new Date(cfg.lastCheckedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'Not checked yet.'}
+            {' '}Use a <b>permanent</b> token: the one on Meta's quick-start page stops working after 24 hours.
+          </p>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={check} disabled={busy} className={toolBtn}>{busy ? 'Checking...' : 'Check connection'}</button>
+            <button type="button" onClick={disconnect} className="text-red-600 dark:text-red-400 hover:underline text-sm">Disconnect</button>
+          </div>
         </div>
       ) : (
         <div className={help}>
@@ -243,6 +254,7 @@ function Send({ cfg, branches, isOwner, say }) {
       {result && (
         <div role="status" className="rounded border border-gray-200 dark:border-gray-700 p-3 text-sm text-gray-800 dark:text-gray-100 space-y-1">
           <p><span className="font-semibold text-green-700 dark:text-green-400">{result.sent} sent</span>{result.failed > 0 && <>, <span className="font-semibold text-red-600 dark:text-red-400">{result.failed} did not go</span></>}.</p>
+          {result.stoppedReason && <p role="alert" className="text-red-600 dark:text-red-400">Stopped early: {result.stoppedReason}{result.notAttempted > 0 ? ` ${result.notAttempted} were not tried.` : ''}</p>}
           {result.notSentBecauseOfLimit > 0 && <p className={help}>{result.notSentBecauseOfLimit} more are waiting: send again.</p>}
           {result.results.slice(0, 5).map((r) => <p key={r.memberId} className={help}>{r.error}</p>)}
         </div>

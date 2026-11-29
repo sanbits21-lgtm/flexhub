@@ -28,6 +28,9 @@ const whatsAppConfigSchema = new mongoose.Schema({
   hookId: { type: String, required: true, unique: true },
   verifyToken: { type: String, required: true },
   lastError: { type: String, default: '' },
+  lastCheckedAt: { type: Date, default: null },
+  // Set while a send is running, so a double click (or two staff) cannot message the same people twice. Expires by itself if a send dies.
+  sendingUntil: { type: Date, default: null },
   connectedAt: { type: Date, default: Date.now },
 }, { timestamps: true });
 

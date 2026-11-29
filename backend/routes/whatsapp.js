@@ -14,6 +14,7 @@ router.use(protect, scopeContext, attachFeatures, requireFeature('features:whats
 // Connecting the account and choosing templates: the gym owner only.
 router.get('/config', requireRole('tenant-admin'), c.getConfig);
 router.put('/config', requireRole('tenant-admin'), c.saveConfig);
+router.post('/config/check', requireRole('tenant-admin'), c.check);
 router.delete('/config', requireRole('tenant-admin'), c.disconnect);
 router.get('/templates', requireRole('tenant-admin'), c.templates);
 router.post('/test', requireRole('tenant-admin'), c.test);

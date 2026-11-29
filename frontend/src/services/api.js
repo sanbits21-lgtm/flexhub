@@ -188,6 +188,7 @@ export const announcementsAPI = {
 export const whatsappAPI = {
   status: () => api.get('/whatsapp/status'),
   save: (data) => api.put('/whatsapp/config', data),
+  check: () => api.post('/whatsapp/config/check'),
   disconnect: () => api.delete('/whatsapp/config'),
   templates: () => api.get('/whatsapp/templates'),
   test: (data) => api.post('/whatsapp/test', data),

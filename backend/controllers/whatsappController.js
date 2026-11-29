@@ -40,6 +40,7 @@ const publicConfig = (cfg, { owner = true } = {}) => {
     // the setup token is for the owner only: a branch manager sends reminders but does not set up the connection
     webhook: owner ? { url: hookUrl(cfg), verifyToken: cfg.verifyToken } : null,
     lastError: cfg.lastError || '',
+    lastCheckedAt: cfg.lastCheckedAt,
     connectedAt: cfg.connectedAt,
     dailyLimit: DAILY_CAP(),
     maxPerSend: CAP_PER_SEND,
@@ -112,6 +113,32 @@ exports.saveConfig = async (req, res) => {
   res.json(publicConfig(cfg));
 };
 
+// "Check connection": asks WhatsApp again whether the saved token still works. Tokens from Meta's quick-start page expire after a day,
+// so the owner needs a way to find out before a send day, not during it.
+exports.check = async (req, res) => {
+  const cfg = await getCfg(req.scope.tenantId);
+  if (!cfg) return res.status(409).json({ message: 'Connect your WhatsApp account first.' });
+  const token = decrypt(cfg.tokenEnc);
+  if (!token) {
+    cfg.lastError = 'The saved access could not be read. Paste the access token again to reconnect.';
+    cfg.lastCheckedAt = new Date();
+    await cfg.save();
+    return res.status(409).json({ message: cfg.lastError });
+  }
+  try {
+    const info = await wa.getPhoneInfo(cfg.phoneNumberId, token);
+    Object.assign(cfg, { displayPhone: info.displayPhone, verifiedName: info.verifiedName, quality: info.quality, lastError: '', lastCheckedAt: new Date() });
+    await cfg.save();
+    res.json(publicConfig(cfg));
+  } catch (err) {
+    if (!(err instanceof wa.WaError)) throw err;
+    cfg.lastError = err.message.slice(0, 300);
+    cfg.lastCheckedAt = new Date();
+    await cfg.save();
+    res.status(400).json({ message: err.message, code: 'whatsapp' });
+  }
+};
+
 exports.disconnect = async (req, res) => {
   await WhatsAppConfig.deleteOne({ tenantId: req.scope.tenantId });
   logAudit(req, 'WHATSAPP_DISCONNECTED', { type: 'Tenant', id: req.scope.tenantId });
@@ -130,12 +157,19 @@ exports.templates = async (req, res) => {
 
 // ---------- sending ----------
 
+// WhatsApp refuses a value with line breaks, tabs or a run of spaces, and an empty one. A name typed any old way must still go out.
+const cleanParam = (v) => {
+  const t = String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, 60);
+  return t || '-';
+};
+
 const paramsFor = (kind, member, gym, now) => {
   const end = new Date(member.membershipEnd);
   const left = Math.ceil((end - now) / DAY);
   const label = kind === 'expired' ? 'ended' : left <= 0 ? 'today' : `${left} day${left === 1 ? '' : 's'} left`;
   const date = end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  return [String(member.name || '').trim().split(/\s+/)[0] || 'there', gym, date, label];
+  const first = String(member.name || '').trim().split(/\s+/)[0] || 'there';
+  return [cleanParam(first), cleanParam(gym), date, label];
 };
 
 // Who a reminder would go to, and why anyone is left out. Always inside the caller's own gym (and branch, for a branch manager).
@@ -203,37 +237,58 @@ exports.send = async (req, res) => {
   const room = DAILY_CAP() - sentToday;
   if (room <= 0) return res.status(429).json({ message: `The daily limit of ${DAILY_CAP()} WhatsApp messages is used up. Try again tomorrow.` });
 
-  const { recipients, skipped, now } = await findRecipients(req, { kind, days: req.body.days, branchId: req.body.branchId, memberIds: req.body.memberIds, force: !!req.body.force });
-  const batch = recipients.slice(0, Math.min(CAP_PER_SEND, room));
-  const gym = (await Tenant.findById(tenantId).select('name').lean())?.name || 'your gym';
+  // One send at a time per gym: a double click, or two staff, would otherwise message the same people twice. The lock expires by itself.
+  const locked = await WhatsAppConfig.findOneAndUpdate(
+    { _id: cfg._id, $or: [{ sendingUntil: null }, { sendingUntil: { $lt: new Date() } }] },
+    { $set: { sendingUntil: new Date(Date.now() + 5 * 60000) } },
+  );
+  if (!locked) return res.status(409).json({ message: 'A send is already running for your gym. Wait for it to finish, then check the log.' });
 
-  const results = [];
-  let stopped = false;
-  await pool(batch, CONCURRENCY, async (m) => {
-    if (stopped) { results.push({ memberId: m._id, ok: false, error: 'Not sent: WhatsApp access was refused earlier in this send.' }); return; }
-    const to = wa.waNumber(m.phone);
-    let status = 'sent'; let error = ''; let waMessageId = '';
-    try {
-      const params = paramsFor(kind, m, gym, now).slice(0, tpl.paramCount ?? 4);
-      ({ messageId: waMessageId } = await wa.sendTemplate({ phoneNumberId: cfg.phoneNumberId, token, to, name: tpl.name, lang: tpl.lang, params }));
-    } catch (err) {
-      status = 'failed';
-      error = String(err.message || 'Could not send').slice(0, 300);
-      if (err.authFailed) { stopped = true; cfg.lastError = error; }
-    }
-    await WhatsAppMessage.create({
-      tenantId, branchId: m.branchId, memberId: m._id, kind, template: tpl.name, phoneLast4: String(to).slice(-4), waMessageId, status, error, sentBy: req.user._id,
+  try {
+    const { recipients, skipped, now } = await findRecipients(req, { kind, days: req.body.days, branchId: req.body.branchId, memberIds: req.body.memberIds, force: !!req.body.force });
+    const batch = recipients.slice(0, Math.min(CAP_PER_SEND, room));
+    const gym = (await Tenant.findById(tenantId).select('name').lean())?.name || 'your gym';
+
+    const results = [];
+    let stopped = false;
+    let stoppedReason = '';
+    let systemicFailures = 0;
+    await pool(batch, CONCURRENCY, async (m) => {
+      if (stopped) return; // not attempted: left for a later send, nothing is logged for it
+      const to = wa.waNumber(m.phone);
+      let status = 'sent'; let error = ''; let waMessageId = '';
+      try {
+        const params = paramsFor(kind, m, gym, now).slice(0, tpl.paramCount ?? 4);
+        ({ messageId: waMessageId } = await wa.sendTemplate({ phoneNumberId: cfg.phoneNumberId, token, to, name: tpl.name, lang: tpl.lang, params }));
+      } catch (err) {
+        status = 'failed';
+        error = String(err.message || 'Could not send').slice(0, 300);
+        // A rejected token stops everything at once. Other gym-level problems (template, account, speed) stop it once they repeat, so one
+        // broken template does not fail hundreds of messages. A single unreachable member (not on WhatsApp) never stops anyone else.
+        if (err.authFailed) { stopped = true; stoppedReason = error; cfg.lastError = error; }
+        else if (err.systemic) {
+          systemicFailures += 1;
+          if (systemicFailures >= 3 && !stopped) { stopped = true; stoppedReason = error; }
+        }
+      }
+      await WhatsAppMessage.create({
+        tenantId, branchId: m.branchId, memberId: m._id, kind, template: tpl.name, phoneLast4: String(to).slice(-4), waMessageId, status, error, sentBy: req.user._id,
+      });
+      results.push({ memberId: m._id, ok: status === 'sent', error });
     });
-    results.push({ memberId: m._id, ok: status === 'sent', error });
-  });
-  if (stopped) await cfg.save();
+    if (stopped && !cfg.lastError) cfg.lastError = stoppedReason;
+    if (stopped) await cfg.save();
 
-  const sent = results.filter((r) => r.ok).length;
-  logAudit(req, 'WHATSAPP_BULK_SEND', { type: 'Tenant', id: tenantId, metadata: { kind, sent, failed: results.length - sent } });
-  res.json({
-    sent, failed: results.length - sent, skipped, notSentBecauseOfLimit: Math.max(0, recipients.length - batch.length),
-    results: results.filter((r) => !r.ok).slice(0, 50),
-  });
+    const sent = results.filter((r) => r.ok).length;
+    logAudit(req, 'WHATSAPP_BULK_SEND', { type: 'Tenant', id: tenantId, metadata: { kind, sent, failed: results.length - sent, stopped: !!stopped } });
+    res.json({
+      sent, failed: results.length - sent, skipped, notSentBecauseOfLimit: Math.max(0, recipients.length - batch.length),
+      notAttempted: batch.length - results.length, stoppedReason: stopped ? stoppedReason : '',
+      results: results.filter((r) => !r.ok).slice(0, 50),
+    });
+  } finally {
+    await WhatsAppConfig.updateOne({ _id: cfg._id }, { $set: { sendingUntil: null } });
+  }
 };
 
 // One message to a number the owner types, to see that the connection and template really work, before sending to members.
@@ -325,4 +380,4 @@ exports.hookReceive = async (req, res) => {
   res.status(200).end();
 };
 
-module.exports.__test = { paramsFor };
+module.exports.__test = { paramsFor, cleanParam };
