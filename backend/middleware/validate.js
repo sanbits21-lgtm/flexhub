@@ -253,6 +253,7 @@ const schemas = {
     endAt: z.union([z.string(), z.date()]),
     capacity: z.coerce.number().int().min(1).optional().nullable(),
     notes: optionalString,
+    room: z.string().trim().max(40).optional(),
   }).passthrough(),
 
   classSessionUpdate: z.object({
@@ -261,6 +262,7 @@ const schemas = {
     endAt: z.union([z.string(), z.date()]).optional(),
     capacity: z.coerce.number().int().min(1).optional().nullable(),
     notes: optionalString,
+    room: z.string().trim().max(40).optional(),
     status: z.enum(CLASS_SESSION_STATUSES).optional(),
   }).passthrough(),
 

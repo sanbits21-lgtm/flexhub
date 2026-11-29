@@ -208,6 +208,29 @@ export type ManagerSummary = {
   expiringSoonMembers: ExpiryRow[];
 };
 
+// What GET /dashboard/overview returns (backend/controllers/dashboardOverviewController.js): every number on the manager's home screen.
+export type OverviewKpi = { value: number; previous?: number; changePct: number | null; series: { date: string; count: number }[] };
+export type Overview = {
+  date: string;
+  isToday: boolean;
+  branch: { id: string; name: string } | null;
+  modules: { attendance: boolean; classes: boolean; equipment: boolean; payments: boolean; personalTraining: boolean };
+  kpis: {
+    checkins: OverviewKpi;
+    inside: { value: number | null; windowHours: number };
+    newMembers: OverviewKpi;
+    pendingPayments: { amount: number; count: number; overdueCount: number; overdueAmount: number; overdueAfterDays: number };
+    expiring: { count: number; windowDays: number };
+    activeMembers: number;
+  };
+  attendance: { today: { hour: number; count: number }[]; week: { date: string; count: number }[]; month: { date: string; count: number }[]; peak: { hour: number; count: number } | null };
+  classes: { id: string; name: string; startAt: string; endAt: string; room: string; trainer: string; booked: number; capacity: number | null; status: 'in-progress' | 'upcoming' | 'completed' | 'cancelled' }[];
+  feed: { id: string; memberId: string; name: string; hasPhoto: boolean; checkInAt: string; checkOutAt: string | null; method: string; badge: 'member' | 'expiring' | 'expired' | 'frozen' }[];
+  alerts: { expiredThisMonth: number; renewalsDue: number; pendingOverdue: number; pendingOverdueAmount: number; maintenanceDue: number };
+  performance: { branchId: string; name: string; engagementPct: number; deltaPct: number; activeMembers: number }[];
+  trainers: { id: string; name: string; specialization: string; sessionsToday: number; status: 'available' | 'in-session' | null; busyUntil: string | null; nextAt: string | null }[];
+};
+
 export type PlanRow = { _id: string; name: string; durationUnit: 'monthly' | 'quarterly' | 'half_yearly' | 'yearly'; price: number; description?: string; branchIds?: string[]; isActive: boolean };
 
 export type PaymentRow = {

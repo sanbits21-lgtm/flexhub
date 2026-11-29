@@ -228,6 +228,8 @@ export const paymentsAPI = {
 
 export const dashboardAPI = {
   summary: (branchId) => api.get('/dashboard/summary', { params: branchId ? { branchId } : {} }),
+  // Every number on the branch dashboard in one call. `date` (YYYY-MM-DD) shows another day; `branchId` narrows the owner's view.
+  overview: (params) => api.get('/dashboard/overview', { params }),
   platform: () => api.get('/dashboard/platform'),
 };
 

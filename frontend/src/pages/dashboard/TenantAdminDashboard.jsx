@@ -8,8 +8,9 @@ import BarChartCard from '../../components/BarChartCard';
 import { MembershipDonut, PlansTrending, QuickActions, RevenueCard, SportsActivities, UpcomingBookings, UpgradeCard } from '../../components/DashboardCards';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardFrame, useExpiryTiles, paymentColumns } from './shared';
+import BranchOverview from './BranchOverview';
 
-export default function TenantAdminDashboard({ data, reload }) {
+function TenantAnalytics({ data, reload }) {
   const { subscription } = useAuth();
   const trialing = !!subscription?.onTrial && !subscription.trialExpired;
   const [branchId, setBranchId] = useState('');
@@ -114,5 +115,22 @@ export default function TenantAdminDashboard({ data, reload }) {
       <DashboardFrame title="Overview" layoutId="tenant-admin-v4" actions={branchFilter} kpis={kpis} tiles={tiles} cta={{ to: '/reports', label: 'View Reports' }} />
       {modal}
     </>
+  );
+}
+
+// The owner opens on the overview (the same screen a branch manager has, for the whole gym or one branch); the revenue, plan and
+// per-branch analytics that were the dashboard before are on the second tab.
+export default function TenantAdminDashboard({ data, reload }) {
+  const [tab, setTab] = useState('overview');
+  const branches = (data.perBranch || []).map((b) => ({ _id: b.branchId, name: b.branchName }));
+  return (
+    <div>
+      <div role="tablist" aria-label="Dashboard view" className="flex gap-2 px-4 pt-4 sm:px-6">
+        {[['overview', 'Overview'], ['analytics', 'Business analytics']].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${tab === k ? 'bg-accent-strong text-white dark:bg-accent dark:text-accent-ink' : 'border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300'}`}>{l}</button>
+        ))}
+      </div>
+      {tab === 'overview' ? <BranchOverview branches={branches} showBranchPicker /> : <TenantAnalytics data={data} reload={reload} />}
+    </div>
   );
 }

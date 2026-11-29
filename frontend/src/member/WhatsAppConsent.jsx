@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { memberApi, errorText } from './api';
 import { useMemberAuth } from './MemberAuth';
 import { Card, ErrorText, Muted } from './ui';
@@ -8,6 +8,8 @@ import { Card, ErrorText, Muted } from './ui';
 export default function WhatsAppConsent({ initial }) {
   const { can } = useMemberAuth();
   const [on, setOn] = useState(!!initial);
+  // The profile comes from the saved copy first and is then refreshed from the server: follow it, or a stale value stays on screen.
+  useEffect(() => { setOn(!!initial); }, [initial]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!can('features:whatsappBulk')) return null;

@@ -99,7 +99,7 @@ exports.getOne = async (req, res) => {
 };
 
 exports.create = async (req, res) => {
-  const { classTypeId, trainerId, startAt, endAt, capacity, notes } = req.body;
+  const { classTypeId, trainerId, startAt, endAt, capacity, notes, room } = req.body;
 
   if (!req.body.branchId) return res.status(400).json({ message: 'branchId is required' });
   const branch = await Branch.findOne({ _id: req.body.branchId, tenantId: req.body.tenantId });
@@ -126,7 +126,7 @@ exports.create = async (req, res) => {
   const session = await ClassSession.create({
     tenantId: req.body.tenantId, branchId: req.body.branchId, classTypeId: classType._id,
     trainerId: finalTrainerId, startAt: startAtDate, endAt: endAtDate,
-    capacity: capacity ?? null, notes,
+    capacity: capacity ?? null, notes, room: room || '',
   });
   logAudit(req, 'CREATE_CLASS_SESSION', { type: 'ClassSession', id: session._id });
   res.status(201).json(session);
@@ -193,7 +193,7 @@ exports.update = async (req, res) => {
   const existing = await ClassSession.findOne(filter);
   if (!existing) return res.status(404).json({ message: 'Class session not found' });
 
-  const { trainerId, startAt, endAt, capacity, notes, status } = req.body;
+  const { trainerId, startAt, endAt, capacity, notes, status, room } = req.body;
   const newStartAt = startAt ? new Date(startAt) : existing.startAt;
   const newEndAt = endAt ? new Date(endAt) : existing.endAt;
   if (newEndAt <= newStartAt) return res.status(400).json({ message: 'endAt must be after startAt' });
@@ -215,6 +215,7 @@ exports.update = async (req, res) => {
   existing.endAt = newEndAt;
   if (capacity !== undefined) existing.capacity = capacity;
   if (notes !== undefined) existing.notes = notes;
+  if (room !== undefined) existing.room = room;
   if (status) existing.status = status;
   await existing.save();
 

@@ -20,6 +20,8 @@ const classSessionSchema = new mongoose.Schema({
   // staff, and is never overwritten by the derivation.
   status: { type: String, enum: ['scheduled', 'cancelled', 'completed'], default: 'scheduled' },
   notes: { type: String },
+  // Where the class is held, for example "Studio A" or "Floor area". Optional.
+  room: { type: String, trim: true, maxlength: 40, default: '' },
 }, { timestamps: true });
 
 classSessionSchema.index({ tenantId: 1, branchId: 1, startAt: 1 });

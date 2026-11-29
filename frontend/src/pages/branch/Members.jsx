@@ -71,8 +71,8 @@ export default function Members() {
   const canShowPersonalDetails = useFeature('fields:memberPersonalDetails');
   const canRemind = useFeature('features:whatsappReminders');
   const canBulkWhatsApp = useFeature('features:whatsappBulk');
-  const [showRemind, setShowRemind] = useState(false);
   const [searchParams] = useSearchParams();
+  const [showRemind, setShowRemind] = useState(() => searchParams.get('remind') === '1' && canRemind);
   const urlBranchId = searchParams.get('branchId');
   const urlSearch = (searchParams.get('search') || '').slice(0, 60);
   const urlStatus = ['active', 'expired', 'frozen', 'cancelled'].includes(searchParams.get('status')) ? searchParams.get('status') : '';
