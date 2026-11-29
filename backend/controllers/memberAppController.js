@@ -62,6 +62,8 @@ const publicProfile = (member) => {
     experienceLevel: m.experienceLevel || null,
     dietPreference: m.dietPreference || null,
     emergencyContact: m.emergencyContact || {},
+    whatsappMarketingOptIn: !!m.whatsappMarketingOptIn,
+    whatsappOptOut: !!m.whatsappOptOut,
     membershipStatus: m.membershipStatus,
     membershipStart: m.membershipStart,
     membershipEnd: m.membershipEnd,
@@ -472,4 +474,18 @@ exports.geoCheckOut = async (req, res) => {
   open.checkOutAt = new Date();
   await open.save();
   res.json({ action: 'checked-out', checkOutAt: open.checkOutAt });
+};
+
+// ---------- promotional WhatsApp messages: the member's own agreement ----------
+// Offers and wishes are sent only to members who said yes here (or whom staff recorded as having agreed). Saying no, or replying STOP to a
+// message, ends them. Nothing else about the member changes.
+exports.setWhatsappConsent = async (req, res) => {
+  if (typeof req.body?.marketing !== 'boolean') return res.status(400).json({ message: 'marketing must be true or false' });
+  const member = await Member.findById(req.member._id);
+  member.whatsappMarketingOptIn = req.body.marketing;
+  member.whatsappMarketingOptInAt = req.body.marketing ? new Date() : null;
+  if (req.body.marketing) member.whatsappOptOut = false; // asking for messages again lifts an earlier "stop"
+  await member.save();
+  logAudit(req, req.body.marketing ? 'WHATSAPP_MARKETING_OPT_IN' : 'WHATSAPP_MARKETING_OPT_OUT', { type: 'Member', id: member._id });
+  res.json({ whatsappMarketingOptIn: member.whatsappMarketingOptIn, whatsappOptOut: member.whatsappOptOut });
 };

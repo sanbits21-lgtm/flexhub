@@ -383,6 +383,7 @@ export default function Members() {
       membershipStatus: member.membershipStatus,
       isActive: member.isActive,
       whatsappOptOut: !!member.whatsappOptOut,
+      whatsappMarketingOptIn: !!member.whatsappMarketingOptIn,
       assignedTrainerId: member.assignedTrainerId || '',
       customFields: Object.fromEntries(memberFields.map((f) => [f.key, toInputValue(f, member.customFields?.[f.key])])),
     });
@@ -902,6 +903,12 @@ export default function Members() {
               <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                 <input type="checkbox" checked={!!editForm.whatsappOptOut} onChange={(e) => setEditForm({ ...editForm, whatsappOptOut: e.target.checked })} />
                 Do not message on WhatsApp
+              </label>
+            )}
+            {canBulkWhatsApp && (
+              <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                <input type="checkbox" checked={!!editForm.whatsappMarketingOptIn} onChange={(e) => setEditForm({ ...editForm, whatsappMarketingOptIn: e.target.checked })} />
+                Agreed to offers and wishes on WhatsApp
               </label>
             )}
           </div>

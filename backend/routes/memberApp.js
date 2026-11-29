@@ -24,6 +24,8 @@ router.use(memberOnly);
 router.get('/me', c.getProfile);
 router.put('/me', c.updateProfile);
 router.put('/me/photo', c.uploadPhoto);
+// The member's own choice about promotional WhatsApp messages from the gym (offers, wishes). Only offered when the gym uses WhatsApp.
+router.put('/me/whatsapp', requireFeature('features:whatsappBulk'), c.setWhatsappConsent);
 router.put('/me/password', c.changePassword);
 router.delete('/me', c.deleteAccount);
 router.get('/equipment', requireFeature('pages:equipment'), c.listEquipment);

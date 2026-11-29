@@ -8,6 +8,7 @@ import { Btn, Card, Choice, ErrorText, Field, LoadState, Loading, Muted, Screen 
 import { inputDate } from '../format';
 import { squareJpegBase64 } from '../../utils/photo';
 import { phoneProps } from '../../utils/phone';
+import WhatsAppConsent from '../WhatsAppConsent';
 
 const GOALS = [{ value: 'lose_fat', label: 'Lose fat' }, { value: 'build_muscle', label: 'Build muscle' }, { value: 'stay_fit', label: 'Stay fit' }, { value: 'improve_endurance', label: 'Endurance' }];
 const LEVELS = [{ value: 'beginner', label: 'Beginner' }, { value: 'intermediate', label: 'Intermediate' }, { value: 'advanced', label: 'Advanced' }];
@@ -191,6 +192,8 @@ export default function Profile() {
         {pwMsg.text && <p role={pwMsg.ok ? 'status' : 'alert'} className={`text-sm ${pwMsg.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{pwMsg.text}</p>}
         <Btn kind="secondary" busy={pwBusy} disabled={!pw.current || pw.next.length < 8} onClick={changePassword} className="w-full">Change password</Btn>
       </Card>
+
+      <WhatsAppConsent initial={profile.whatsappMarketingOptIn} />
 
       <Card className="space-y-3">
         <h2 className="font-extrabold text-gray-900 dark:text-gray-100">Appearance</h2>

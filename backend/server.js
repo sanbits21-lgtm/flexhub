@@ -59,6 +59,7 @@ if (process.env.NODE_ENV !== 'production' && isRemoteMongoUri(process.env.MONGOD
 connectDB().then(() => require('./utils/migrations').run()).then(() => require('./utils/bootstrapAdmin').bootstrapSuperAdmin()).then(() => {
   const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   require('./utils/expiryNotices').startExpiryScheduler();
+  require('./utils/whatsappAuto').startWhatsAppScheduler();
 
   // Orchestrators stop containers with SIGTERM: finish in-flight requests (a payment being
   // recorded must not be cut off), close the DB, then exit. The timer is a backstop.

@@ -41,6 +41,10 @@ const memberSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true },
   // "Do not message me on WhatsApp": set by staff, or by the member replying STOP to a gym message. Honoured by every WhatsApp send.
   whatsappOptOut: { type: Boolean, default: false },
+  // The member agreed to PROMOTIONAL WhatsApp messages (offers, wishes) from the gym. Without it, marketing campaigns skip them.
+  // Set by the member in the app, or by staff who recorded their agreement. Replying STOP clears it.
+  whatsappMarketingOptIn: { type: Boolean, default: false },
+  whatsappMarketingOptInAt: { type: Date, default: null },
   // The member's own choice to be checked in by their phone's location near the gym. Only the choice and when it was made are
   // kept: where the member is or was is never stored.
   geoCheckIn: {

@@ -170,6 +170,8 @@ const PROBES = [
   { gates: ['features:geoCheckIn', 'pages:attendance'], as: 'member', method: 'post', url: '/api/member-app/geo/check-in' },
   { gates: ['features:whatsappBulk'], as: 'admin', method: 'get', url: '/api/whatsapp/config' },
   { gates: ['features:whatsappBulk'], as: 'manager', method: 'post', url: '/api/whatsapp/preview' },
+  { gates: ['features:whatsappBulk'], as: 'manager', method: 'get', url: '/api/whatsapp/campaigns' },
+  { gates: ['features:whatsappBulk'], as: 'member', method: 'put', url: '/api/member-app/me/whatsapp' },
   { gates: ['features:memberPayments'], as: 'member', method: 'get', url: '/api/member-app/payments' },
 ];
 

@@ -5,6 +5,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Avatar } from '../../components/Avatar';
 import { AppearanceCard } from '../../components/AppearanceCard';
 import { DeleteAccountCard } from '../../components/DeleteAccountCard';
+import { WhatsAppConsent } from '../../components/WhatsAppConsent';
 import { Button, Card, Choice, ErrorText, Field, H, Loading, Muted, Screen } from '../../components/ui';
 import { api, type Profile } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -175,6 +176,8 @@ export default function ProfileScreen() {
         <ErrorText>{pwError}</ErrorText>
         <Button title="Change password" kind="ghost" onPress={changePassword} busy={pwBusy} disabled={!pw.current || pw.next.length < 8} />
       </Card>
+
+      <WhatsAppConsent initial={!!profile.whatsappMarketingOptIn} />
 
       <AppearanceCard />
 

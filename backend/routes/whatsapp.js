@@ -26,4 +26,13 @@ router.post('/preview', sender, c.preview);
 router.post('/send', sender, c.send);
 router.get('/messages', sender, c.messages);
 
+// The gym's own campaigns: the owner builds them; a branch manager can run them for their own branch.
+router.get('/campaigns', sender, c.listCampaigns);
+router.post('/campaigns', requireRole('tenant-admin'), c.createCampaign);
+router.put('/campaigns/:id', requireRole('tenant-admin'), c.updateCampaign);
+router.delete('/campaigns/:id', requireRole('tenant-admin'), c.deleteCampaign);
+router.post('/campaigns/:id/test', requireRole('tenant-admin'), c.campaignTest);
+router.post('/campaigns/:id/preview', sender, c.campaignPreview);
+router.post('/campaigns/:id/send', sender, c.campaignSend);
+
 module.exports = router;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { branchesAPI, whatsappAPI } from '../../services/api';
 import { fieldClass, primaryBtn, toolBtn } from '../../components/ListToolbar';
+import WhatsAppCampaigns from '../../components/WhatsAppCampaigns';
 
 // Bulk WhatsApp reminders through the gym's OWN WhatsApp Business account. The gym buys the WhatsApp number and API access from Meta (or
 // a WhatsApp provider), connects it here, and pays Meta for the messages directly. FitzyClub stores the access token encrypted and sends
@@ -50,8 +51,10 @@ export default function WhatsApp() {
       {!isOwner && !cfg.connected && <div className={card}><p className="text-sm text-gray-600 dark:text-gray-300">Your gym owner has not connected a WhatsApp Business account yet.</p></div>}
       {cfg.connected && isOwner && <Templates cfg={cfg} reload={load} say={say} />}
       {cfg.connected && isOwner && <Consent cfg={cfg} reload={load} say={say} />}
+      {cfg.connected && isOwner && <Limit cfg={cfg} reload={load} say={say} />}
       {cfg.connected && isOwner && <TestSend cfg={cfg} say={say} />}
       {cfg.connected && <Send cfg={cfg} branches={branches} isOwner={isOwner} say={say} />}
+      {cfg.connected && <WhatsAppCampaigns cfg={cfg} branches={branches} isOwner={isOwner} say={say} />}
       {cfg.connected && <Log />}
       {cfg.connected && isOwner && <Webhook cfg={cfg} reload={load} say={say} />}
     </div>
@@ -160,6 +163,8 @@ function Templates({ cfg, reload, say }) {
       {row('expiring', 'Plan ending soon')}
       {row('expired', 'Plan already ended')}
       <button type="button" onClick={save} disabled={busy} className={primaryBtn}>{busy ? 'Saving...' : 'Save templates'}</button>
+      {cfg.consentConfirmedAt && cfg.templates.expiring.name && <AutoRow kind="expiring" title="Plan ending soon" cfg={cfg} reload={reload} say={say} />}
+      {cfg.consentConfirmedAt && cfg.templates.expired.name && <AutoRow kind="expired" title="Plan already ended" cfg={cfg} reload={reload} say={say} />}
     </section>
   );
 }
@@ -180,6 +185,57 @@ function Consent({ cfg, reload, say }) {
       </label>
       <p className={help}>WhatsApp's rules require this. A member who replies STOP is left out automatically (when the delivery link below is set up), and you can also mark any member "Do not message on WhatsApp" when editing them. Nothing is sent until you confirm.</p>
     </section>
+  );
+}
+
+function Limit({ cfg, reload, say }) {
+  const [value, setValue] = useState(cfg.dailyLimitSetting ?? '');
+  const [busy, setBusy] = useState(false);
+  const save = async (v) => {
+    setBusy(true);
+    try { await whatsappAPI.save({ dailyLimit: v === '' || v === null ? null : Number(v) }); say('ok', 'Daily limit saved.'); reload(); } catch (e) { say('error', errorMessage(e)); } finally { setBusy(false); }
+  };
+  return (
+    <section className={card} aria-label="Daily limit">
+      <h2 className={h2}>Daily limit</h2>
+      <p className={help}>The most WhatsApp messages your gym will send in 24 hours, in total. This is how you control what you pay Meta. Today it is <b>{cfg.dailyLimit}</b>.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="number" min={1} max={cfg.maxDailyLimit} aria-label="Daily limit" className={`${fieldClass} w-28`} placeholder={String(cfg.maxDailyLimit)} value={value} onChange={(e) => setValue(e.target.value)} />
+        <button type="button" disabled={busy} onClick={() => save(value)} className={toolBtn}>Save limit</button>
+        {cfg.dailyLimitSetting && <button type="button" disabled={busy} onClick={() => { setValue(''); save(null); }} className="text-sm text-gray-500 dark:text-gray-400 hover:underline">Use the highest allowed ({cfg.maxDailyLimit})</button>}
+      </div>
+      <p className={help}>Highest allowed on this service: {cfg.maxDailyLimit} a day. WhatsApp itself also limits new accounts (about 250 people a day until your business is verified).</p>
+    </section>
+  );
+}
+
+function AutoRow({ kind, title, cfg, reload, say }) {
+  const a = cfg.auto[kind];
+  const [days, setDays] = useState(a.days);
+  const [hour, setHour] = useState(a.hour);
+  const [busy, setBusy] = useState(false);
+  const save = async (patch) => {
+    setBusy(true);
+    try { await whatsappAPI.save({ auto: { [kind]: patch } }); reload(); } catch (e) { say('error', errorMessage(e)); } finally { setBusy(false); }
+  };
+  const label = kind === 'expiring' ? 'ending within' : 'ended in the last';
+  return (
+    <div className="rounded border border-gray-200 dark:border-gray-700 p-2 space-y-1 text-sm text-gray-700 dark:text-gray-200">
+      <label className="flex items-center gap-2 font-medium">
+        <input type="checkbox" disabled={busy} checked={a.enabled} onChange={(e) => save({ enabled: e.target.checked, hour, days })} />
+        Send "{title}" automatically every day
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <span>at</span>
+        <select aria-label={`Hour for ${title}`} className={fieldClass} value={hour} onChange={(e) => { const h = Number(e.target.value); setHour(h); if (a.enabled) save({ hour: h }); }}>
+          {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{`${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? 'am' : 'pm'}`}</option>)}
+        </select>
+        <span>India time, to members {label}</span>
+        <input type="number" aria-label={`Days for ${title}`} min={1} max={kind === 'expiring' ? 30 : 90} className={`${fieldClass} w-16`} value={days} onChange={(e) => setDays(Number(e.target.value))} onBlur={() => days !== a.days && save({ days })} />
+        <span>days</span>
+      </div>
+      {a.lastResult && <p className={help}>Last automatic send: {a.lastResult}</p>}
+    </div>
   );
 }
 
@@ -274,7 +330,7 @@ function Log() {
         <ul className="divide-y divide-gray-200 dark:divide-gray-700 text-sm max-h-72 overflow-y-auto">
           {rows.map((r) => (
             <li key={r.id} className="py-1.5 flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate text-gray-800 dark:text-gray-100">{r.member?.name || 'Test message'} <span className={help}>· {r.kind} · {new Date(r.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></span>
+              <span className="min-w-0 truncate text-gray-800 dark:text-gray-100">{r.member?.name || 'Test message'} <span className={help}>· {r.campaign || r.kind}{r.auto ? ' (automatic)' : ''} · {new Date(r.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></span>
               <span className={r.status === 'failed' ? 'text-red-600 dark:text-red-400' : r.status === 'read' || r.status === 'delivered' ? 'text-green-700 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'} title={r.error || ''}>{r.status}</span>
             </li>
           ))}

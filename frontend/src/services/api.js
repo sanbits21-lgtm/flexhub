@@ -195,6 +195,13 @@ export const whatsappAPI = {
   preview: (data) => api.post('/whatsapp/preview', data),
   send: (data) => api.post('/whatsapp/send', data),
   messages: () => api.get('/whatsapp/messages'),
+  campaigns: () => api.get('/whatsapp/campaigns'),
+  createCampaign: (data) => api.post('/whatsapp/campaigns', data),
+  updateCampaign: (id, data) => api.put(`/whatsapp/campaigns/${id}`, data),
+  deleteCampaign: (id) => api.delete(`/whatsapp/campaigns/${id}`),
+  previewCampaign: (id, data = {}) => api.post(`/whatsapp/campaigns/${id}/preview`, data),
+  sendCampaign: (id, data = {}) => api.post(`/whatsapp/campaigns/${id}/send`, data),
+  testCampaign: (id, data) => api.post(`/whatsapp/campaigns/${id}/test`, data),
 };
 
 export const membershipPlansAPI = {

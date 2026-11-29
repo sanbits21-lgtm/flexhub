@@ -163,6 +163,7 @@ const schemas = {
     assignedTrainerId: optionalObjectId,
     isActive: z.boolean().optional(),
     whatsappOptOut: z.boolean().optional(),
+    whatsappMarketingOptIn: z.boolean().optional(),
   }).passthrough(),
 
   memberRenew: z.object({

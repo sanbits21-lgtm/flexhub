@@ -97,6 +97,7 @@ export type Profile = {
   experienceLevel: 'beginner' | 'intermediate' | 'advanced' | null;
   dietPreference: 'veg' | 'eggetarian' | 'non_veg' | 'vegan' | null;
   emergencyContact: { name?: string; phone?: string };
+  whatsappMarketingOptIn?: boolean;
   membershipStatus: 'active' | 'expired' | 'frozen' | 'cancelled';
   membershipStart?: string;
   membershipEnd?: string;
