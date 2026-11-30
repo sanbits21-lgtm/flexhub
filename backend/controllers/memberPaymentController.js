@@ -63,7 +63,8 @@ exports.list = async (req, res) => {
     .skip((page - 1) * limit)
     .limit(limit)
     .populate('memberId', 'name memberCode phone')
-    .populate('membershipPlanId', 'name');
+    .populate('membershipPlanId', 'name')
+    .lean();
   const total = await MemberPayment.countDocuments(filter);
 
   // Money totals over EVERYTHING the search and filters match, not just this page, so the figure

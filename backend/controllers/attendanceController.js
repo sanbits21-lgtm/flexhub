@@ -27,7 +27,8 @@ exports.list = async (req, res) => {
     .sort({ checkInAt: -1 })
     .skip((page - 1) * limit)
     .limit(limit)
-    .populate('memberId', 'name memberCode');
+    .populate('memberId', 'name memberCode')
+    .lean();
   res.json(records);
 };
 

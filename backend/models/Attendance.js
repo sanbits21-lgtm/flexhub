@@ -12,6 +12,8 @@ const attendanceSchema = new mongoose.Schema({
 
 attendanceSchema.index({ tenantId: 1, branchId: 1, checkInAt: -1 });
 attendanceSchema.index({ memberId: 1, checkInAt: -1 });
+// Gym-wide questions ("check-ins this week") name the gym and a time, not a branch: without this they read every check-in the gym ever had.
+attendanceSchema.index({ tenantId: 1, checkInAt: -1 });
 
 // Gym isolation: this record may only point at records of its own gym (see utils/tenantRefs.js).
 attendanceSchema.plugin(require('../utils/tenantRefs'), { branchId: 'Branch', memberId: 'Member' });

@@ -19,6 +19,10 @@ const memberPaymentSchema = new mongoose.Schema({
 
 memberPaymentSchema.index({ tenantId: 1, branchId: 1, status: 1 });
 memberPaymentSchema.index({ memberId: 1, createdAt: -1 });
+// The payments list (newest first) and "collected this month / in these months", for the gym or one branch.
+memberPaymentSchema.index({ tenantId: 1, createdAt: -1 });
+memberPaymentSchema.index({ tenantId: 1, branchId: 1, createdAt: -1 });
+memberPaymentSchema.index({ tenantId: 1, status: 1, paidAt: -1 });
 
 // Gym isolation: this record may only point at records of its own gym (see utils/tenantRefs.js).
 memberPaymentSchema.plugin(require('../utils/tenantRefs'), { branchId: 'Branch', memberId: 'Member', membershipPlanId: 'MembershipPlan' });

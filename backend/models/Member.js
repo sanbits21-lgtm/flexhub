@@ -70,6 +70,9 @@ memberSchema.index({ tenantId: 1, branchId: 1 });
 // refusal revealed that the email existed elsewhere.) Partial: members without an email are fine.
 memberSchema.index({ tenantId: 1, email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } });
 memberSchema.index({ tenantId: 1, membershipStatus: 1, membershipEnd: 1 });
+// The members list: newest first, for the gym or for one branch (otherwise every member is read and sorted in memory).
+memberSchema.index({ tenantId: 1, isActive: 1, createdAt: -1 });
+memberSchema.index({ tenantId: 1, branchId: 1, isActive: 1, createdAt: -1 });
 
 memberSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();

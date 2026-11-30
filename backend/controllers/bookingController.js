@@ -34,7 +34,10 @@ exports.list = async (req, res) => {
   }
   if (memberId) filter.memberId = memberId;
   if (status) filter.status = status;
-  const bookings = await Booking.find(filter).sort({ bookedAt: -1 }).populate('memberId', 'name memberCode');
+  // Newest first, and never more than 500 in one answer (a class roster is far smaller; ?limit= asks for fewer). Without a cap this
+  // returned every booking the gym ever took in one reply.
+  const cap = Math.min(500, Math.max(1, Number.parseInt(req.query.limit, 10) || 500));
+  const bookings = await Booking.find(filter).sort({ bookedAt: -1 }).limit(cap).populate('memberId', 'name memberCode').lean();
   res.json(bookings);
 };
 

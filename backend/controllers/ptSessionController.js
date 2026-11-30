@@ -83,7 +83,7 @@ exports.list = async (req, res) => {
     if (from) filter.startAt.$gte = from;
     if (to) filter.startAt.$lte = to;
   }
-  res.json(await populate(PtSession.find(filter).sort({ startAt: 1 }).limit(300)));
+  res.json(await populate(PtSession.find(filter).sort({ startAt: 1 }).limit(300)).lean());
 };
 
 exports.create = async (req, res) => {

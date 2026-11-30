@@ -16,6 +16,8 @@ const bookingSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 bookingSchema.index({ tenantId: 1, branchId: 1 });
+// Bookings over time for the whole gym (the dashboard's monthly counts, the bookings list).
+bookingSchema.index({ tenantId: 1, bookedAt: -1 });
 // Capacity counts and waitlist ordering both filter/group on this pair.
 bookingSchema.index({ classSessionId: 1, status: 1 });
 // Blocks a member from having two simultaneous ACTIVE bookings on the same session

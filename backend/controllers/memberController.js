@@ -69,7 +69,8 @@ exports.list = async (req, res) => {
     .select('-password')
     .sort({ createdAt: -1 })
     .skip((page - 1) * limit)
-    .limit(Number(limit));
+    .limit(Number(limit))
+    .lean(); // plain objects: a 50-row page costs a fraction of building 50 full documents (withDerivedStatus accepts both)
   const total = await Member.countDocuments(filter);
   res.json({ members: members.map((m) => withDerivedStatus(m)), total, page, limit });
 };
@@ -116,7 +117,7 @@ const memberFieldDefs = async (tenantId) => (await Tenant.findById(tenantId).sel
 
 // Phone -> name of the (not deactivated) member who already has it, for duplicate detection.
 const existingPhones = async (tenantId) => {
-  const members = await Member.find({ tenantId, isActive: true }).select('phone name').lean();
+  const members = await Member.find({ tenantId, isActive: true }).select('phone name').sort({ createdAt: 1, _id: 1 }).lean(); // oldest first: when two members share a number the warning names the original
   const byPhone = new Map();
   members.forEach((m) => { const key = phoneKey(m.phone); if (key && !byPhone.has(key)) byPhone.set(key, m.name); });
   return byPhone;

@@ -10,7 +10,9 @@ const { resolveFeatures } = require('../utils/features');
 const attachFeatures = async (req, res, next) => {
   const tenantId = req.actorType === 'member' ? req.member?.tenantId : req.user?.tenantId;
   if (!tenantId) return next();
-  const tenant = await Tenant.findById(tenantId).select('features');
+  // protect() already read this gym (with its switches) a moment ago for the same request: reuse it.
+  const known = req.tenantForFeatures;
+  const tenant = known && String(known._id) === String(tenantId) ? known : await Tenant.findById(tenantId).select('features');
   req.features = resolveFeatures(tenant);
   next();
 };

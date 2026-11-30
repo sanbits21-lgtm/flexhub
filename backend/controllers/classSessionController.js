@@ -59,13 +59,18 @@ exports.list = async (req, res) => {
     filter.startAt = {};
     if (from) filter.startAt.$gte = from;
     if (to) filter.startAt.$lte = to;
+  } else {
+    // No dates asked for: the last 30 days and everything ahead, not every class the gym ever held (that was a 1,000-row reply).
+    filter.startAt = { $gte: new Date(Date.now() - 30 * 24 * 3600 * 1000) };
   }
   if (status) Object.assign(filter, sessionStatusFilter(status));
 
   const sessions = await ClassSession.find(filter)
     .sort({ startAt: 1 })
+    .limit(1000)
     .populate('classTypeId', 'name durationMinutes defaultCapacity')
-    .populate('trainerId', 'name');
+    .populate('trainerId', 'name')
+    .lean();
 
   // One aggregate for booked/waitlisted counts across the whole result set, so the
   // calendar list doesn't need an N+1 request per session card.

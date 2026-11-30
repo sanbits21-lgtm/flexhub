@@ -19,8 +19,10 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const gymStateBlock = async (req) => {
   const tenantId = req.actorType === 'member' ? req.member.tenantId : req.user.tenantId;
   if (!tenantId) return null; // platform staff
-  const tenant = await Tenant.findById(tenantId).select('isActive billingStatus billingPlan trialEndsAt planEndsAt approvalStatus');
+  // `features` rides along so the feature-switch check later in the request does not look the same gym up a second time.
+  const tenant = await Tenant.findById(tenantId).select('isActive billingStatus billingPlan trialEndsAt planEndsAt approvalStatus features');
   if (!tenant) return null;
+  req.tenantForFeatures = tenant;
   const unapproved = approvalBlock(tenant);
   if (unapproved) return unapproved;
   if (!tenant.isActive || ['suspended', 'cancelled'].includes(tenant.billingStatus)) {
