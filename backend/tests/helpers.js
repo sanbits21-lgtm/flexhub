@@ -102,5 +102,5 @@ const createMember = async (token, { branchId, planId, name = 'Test Member', pho
 module.exports = {
   app, request, mongoose,
   connect, disconnect, seedTenant, createSuperAdmin, createMember,
-  login, auth, uniq, PASSWORD,
+  login, auth, uniq, PASSWORD, testUri,
 };

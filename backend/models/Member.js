@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
+const passwords = require('../utils/passwords');
 
 const memberSchema = new mongoose.Schema({
   tenantId: { type: mongoose.Schema.Types.ObjectId, ref: 'Tenant', required: true },
@@ -76,12 +76,12 @@ memberSchema.index({ tenantId: 1, branchId: 1, isActive: 1, createdAt: -1 });
 
 memberSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
-  this.password = await bcrypt.hash(this.password, 10);
+  this.password = await passwords.hash(this.password);
   next();
 });
 
 memberSchema.methods.matchPassword = function (entered) {
-  return bcrypt.compare(entered, this.password);
+  return passwords.compare(entered, this.password);
 };
 
 // Gym isolation: this record may only point at records of its own gym (see utils/tenantRefs.js).

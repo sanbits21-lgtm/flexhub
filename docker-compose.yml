@@ -88,6 +88,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SECRETS_KEY: ${SECRETS_KEY:-}
       WHATSAPP_DAILY_CAP: ${WHATSAPP_DAILY_CAP:-}
+      CLUSTER_WORKERS: ${CLUSTER_WORKERS:-} # server processes (a number or auto); raise APP_MEM_LIMIT with it
+      PASSWORD_THREADS: ${PASSWORD_THREADS:-}
     volumes:
       - uploads:/data/uploads
     read_only: true

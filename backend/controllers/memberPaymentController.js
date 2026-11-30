@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { accountFor } = require('../utils/paymentAccounts');
 const Member = require('../models/Member');
 const MembershipPlan = require('../models/MembershipPlan');
+const { newInvoiceNumber } = require('../utils/invoiceNumber');
 const MemberPayment = require('../models/MemberPayment');
 const { logAudit } = require('../utils/audit');
 const q = require('../utils/query');
@@ -115,7 +116,7 @@ exports.create = async (req, res) => {
   }
 
   const paidStatus = status || 'paid';
-  const invoiceNumber = `INV-${Date.now().toString(36).toUpperCase()}`;
+  const invoiceNumber = newInvoiceNumber();
   const upiId = method === 'upi' ? (await accountFor(req.scope.tenantId, member.branchId)).upiId || undefined : undefined;
 
   const payment = await MemberPayment.create({

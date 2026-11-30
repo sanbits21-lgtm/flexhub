@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
+const passwords = require('../utils/passwords');
 
 const ROLES = ['super-admin', 'platform-admin', 'tenant-admin', 'branch-manager', 'trainer'];
 
@@ -48,12 +48,12 @@ userSchema.index({ role: 1 });
 
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
-  this.password = await bcrypt.hash(this.password, 10);
+  this.password = await passwords.hash(this.password);
   next();
 });
 
 userSchema.methods.matchPassword = function (entered) {
-  return bcrypt.compare(entered, this.password);
+  return passwords.compare(entered, this.password);
 };
 
 // Gym isolation: this record may only point at records of its own gym (see utils/tenantRefs.js).

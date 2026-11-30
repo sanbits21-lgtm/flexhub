@@ -1,4 +1,4 @@
-const bcrypt = require('bcryptjs');
+const passwords = require('../utils/passwords');
 const { app, request, connect, disconnect, seedTenant, createMember, auth, uniq, PASSWORD } = require('./helpers');
 const LoginAttempt = require('../models/LoginAttempt');
 const Tenant = require('../models/Tenant');
@@ -106,7 +106,7 @@ describe('a lock reveals nothing about who has an account', () => {
   });
 
   it('an unknown email still pays for a password check, so it is not faster to answer', async () => {
-    const spy = jest.spyOn(bcrypt, 'compare');
+    const spy = jest.spyOn(passwords, 'compare'); // every password check goes through here (in a thread)
     await staff(`nobody-${uniq('g')}@example.com`);
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockClear();

@@ -101,6 +101,16 @@ See [OPERATIONS.md](./OPERATIONS.md) for what to do with these.
 
 `/health` (process is up) and `/readyz` (process and database are up) are public, for hosts and uptime monitors.
 
+## Handling more traffic
+
+| Setting | Default | What it does |
+|---|---|---|
+| `CLUSTER_WORKERS` | `1` | How many copies of the server run, to use more than one processor core: a number, or `auto` for one per core. Only the first runs the database migrations and the daily jobs, and all share the same rate limits. Each copy needs its own memory (allow 150 MB at the very least, more for a large gym) and its own database connections (up to 100). |
+| `PASSWORD_THREADS` | spare cores, up to 4 (1 in each worker) | Threads that check passwords, so sign-ins do not hold up other requests. `0` does the work on the main thread. |
+
+Run one copy of the app at a time (one container) and use `CLUSTER_WORKERS` for more cores. Several separate containers would each
+run the daily jobs and count rate limits separately.
+
 ## First platform owner
 
 | Setting | What it does |

@@ -68,6 +68,9 @@ app.use((req, res, next) => (/^\/api\/(members\/bulk|member-app\/me\/photo|profi
 // address can redirect to the new one.
 app.use(require('./middleware/tenantHost'));
 
+// With several server processes (cluster.js) the counters are shared, so every limit stays what it says.
+const { sharedStore } = require('./utils/clusterRateStore');
+
 // Rate limiting is skipped under test: the suite fires hundreds of requests from one
 // address, including deliberate bad logins, and would otherwise trip its own limiter.
 // (test/rateLimit.test.js switches it back on.) It MUST be mounted before the public routes:
@@ -77,6 +80,7 @@ if (process.env.NODE_ENV !== 'test' || process.env.FORCE_RATE_LIMIT === 'on') {
   // Generous ceiling on the whole API — defends against accidental/abusive floods
   // without getting in normal users' way.
   app.use('/api', rateLimit({
+    ...sharedStore('api'),
     windowMs: 15 * 60 * 1000,
     max: 300,
     standardHeaders: true,
@@ -86,6 +90,7 @@ if (process.env.NODE_ENV !== 'test' || process.env.FORCE_RATE_LIMIT === 'on') {
   // Tighter limit specifically on the two login endpoints — the actual brute-force
   // protection. Doesn't count successful logins against the limit.
   const loginLimiter = rateLimit({
+    ...sharedStore('login'),
     windowMs: 15 * 60 * 1000,
     max: 10,
     standardHeaders: true,
@@ -95,6 +100,7 @@ if (process.env.NODE_ENV !== 'test' || process.env.FORCE_RATE_LIMIT === 'on') {
   });
   // Each signup creates a gym, a branch and an account, so it is limited much harder.
   app.use('/api/public/signup', rateLimit({
+    ...sharedStore('signup'),
     windowMs: 60 * 60 * 1000,
     max: Number(process.env.SIGNUP_PER_HOUR) || 5,
     standardHeaders: true,
@@ -102,16 +108,19 @@ if (process.env.NODE_ENV !== 'test' || process.env.FORCE_RATE_LIMIT === 'on') {
     message: { message: 'Too many sign-ups from this network. Please try again later.' },
   }));
   app.use(['/api/public/verify-email', '/api/public/resend-verification'], rateLimit({
+    ...sharedStore('verify-email'),
     windowMs: 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
     message: { message: 'Too many attempts. Please try again later.' },
   }));
   // Asking for a reset email costs us an email and someone an inbox; using a link is a guess at a
   // 256-bit token, so it is limited only to keep the noise down.
   app.use(['/api/auth/forgot-password', '/api/member-auth/forgot-password'], rateLimit({
+    ...sharedStore('forgot-password'),
     windowMs: 60 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
     message: { message: 'Too many reset requests from this network. Please try again later.' },
   }));
   app.use(['/api/auth/reset-password', '/api/member-auth/reset-password'], rateLimit({
+    ...sharedStore('reset-password'),
     windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
     message: { message: 'Too many attempts. Please try again shortly.' },
   }));
@@ -120,6 +129,7 @@ if (process.env.NODE_ENV !== 'test' || process.env.FORCE_RATE_LIMIT === 'on') {
   // Renewing a session is cheap and frequent (every few minutes while the app is open), so the
   // ceiling is higher than for logins, but a stolen refresh token cannot be hammered either.
   app.use(['/api/auth/refresh', '/api/member-auth/refresh'], rateLimit({
+    ...sharedStore('refresh'),
     windowMs: 15 * 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false,
     message: { message: 'Too many attempts. Please try again shortly.' },
   }));

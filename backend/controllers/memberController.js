@@ -110,6 +110,7 @@ exports.getMe = async (req, res) => {
 const Tenant = require('../models/Tenant');
 const { accountFor } = require('../utils/paymentAccounts');
 const { memberRoom } = require('../utils/subscription');
+const { newInvoiceNumber } = require('../utils/invoiceNumber');
 const { revokeActor } = require('../utils/sessions');
 const { planAllowedAt } = require('../utils/planBranches');
 
@@ -310,7 +311,7 @@ exports.bulkCreate = async (req, res) => {
           amount: plan.price,
           method: 'cash',
           status: 'paid',
-          invoiceNumber: `INV-${Date.now().toString(36).toUpperCase()}${i}`,
+          invoiceNumber: newInvoiceNumber(),
           paidAt: new Date(),
         });
         paymentsRecorded++;
@@ -464,7 +465,7 @@ exports.renew = async (req, res) => {
     method,
     upiId: method === 'upi' ? (await accountFor(member.tenantId, member.branchId)).upiId || undefined : undefined,
     status: 'paid',
-    invoiceNumber: `INV-${Date.now().toString(36).toUpperCase()}`,
+    invoiceNumber: newInvoiceNumber(),
     paidAt: now,
   });
 

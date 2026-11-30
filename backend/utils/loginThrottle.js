@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const passwords = require('./passwords');
 const LoginAttempt = require('../models/LoginAttempt');
 
 const positive = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
@@ -56,7 +57,8 @@ const clear = (key) => LoginAttempt.deleteOne({ key });
 // (against a throwaway hash) so the answer takes as long, and response time cannot be used to
 // tell which email addresses have accounts.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
-const burn = (password) => bcrypt.compare(String(password ?? ''), DUMMY_HASH);
+// Checked the same way as a real password (in a thread), so the two take the same time.
+const burn = (password) => passwords.compare(String(password ?? ''), DUMMY_HASH);
 
 /** The one answer for a locked account. */
 const lockedResponse = (res, lock) => {

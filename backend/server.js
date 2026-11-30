@@ -1,8 +1,8 @@
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 // Error tracking starts first so it sees everything. Does nothing unless SENTRY_DSN is set.
 require('./utils/errorTracking').init();
-const connectDB = require('./config/db');
-const app = require('./app');
+const cluster = require('cluster');
+const { workerCount, startPrimary } = require('./cluster');
 
 // The express app itself lives in app.js so the test suite can mount it with supertest
 // without opening a port or connecting to the production database.
@@ -56,21 +56,43 @@ if (process.env.NODE_ENV !== 'production' && isRemoteMongoUri(process.env.MONGOD
   }
 }
 
-connectDB().then(() => require('./utils/migrations').run()).then(() => require('./utils/bootstrapAdmin').bootstrapSuperAdmin()).then(() => {
-  const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-  require('./utils/expiryNotices').startExpiryScheduler();
-  require('./utils/whatsappAuto').startWhatsAppScheduler();
+const startServer = () => {
+  const connectDB = require('./config/db');
+  const app = require('./app');
+  // One process does everything. In a cluster only the first worker runs the migrations and the daily jobs.
+  const leader = !cluster.isWorker || process.env.CLUSTER_LEADER === '1';
+  const prepare = () => (leader ? require('./utils/migrations').run().then(() => require('./utils/bootstrapAdmin').bootstrapSuperAdmin()) : undefined);
 
-  // Orchestrators stop containers with SIGTERM: finish in-flight requests (a payment being
-  // recorded must not be cut off), close the DB, then exit. The timer is a backstop.
-  const shutdown = (signal) => {
-    console.log(`${signal} received, shutting down`);
-    setTimeout(() => process.exit(1), 10000).unref();
-    server.close(() => require('mongoose').disconnect().finally(() => process.exit(0)));
-  };
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
-}).catch((err) => {
-  console.error('Failed to connect to MongoDB', err);
-  process.exit(1);
-});
+  connectDB().then(prepare).then(() => {
+    const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+    // Keep idle connections open longer than the proxy in front does (usually 60 s). With Node's 5 s default the server could
+    // close a connection just as a request was sent down it, which the visitor sees as a dropped request or a 502.
+    server.keepAliveTimeout = 65000;
+    server.headersTimeout = 66000;
+    if (leader) {
+      require('./utils/expiryNotices').startExpiryScheduler();
+      require('./utils/whatsappAuto').startWhatsAppScheduler();
+    }
+
+    // Orchestrators stop containers with SIGTERM: finish in-flight requests (a payment being
+    // recorded must not be cut off), close the DB, then exit. The timer is a backstop.
+    let closing = false;
+    const shutdown = (signal) => {
+      if (closing) return;
+      closing = true;
+      console.log(`${signal} received, shutting down`);
+      setTimeout(() => process.exit(1), 10000).unref();
+      server.close(() => require('mongoose').disconnect().finally(() => process.exit(0)));
+    };
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    if (cluster.isWorker) process.on('message', (m) => { if (m && m.channel === 'shutdown') shutdown('shutdown request'); });
+  }).catch((err) => {
+    console.error('Failed to connect to MongoDB', err);
+    process.exit(1);
+  });
+};
+
+// A pressed Ctrl+C reaches the workers as well as the supervisor, so a second request to stop is harmless.
+if (cluster.isPrimary && workerCount() > 1) startPrimary(workerCount());
+else startServer();
