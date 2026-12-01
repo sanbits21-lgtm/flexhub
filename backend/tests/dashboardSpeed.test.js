@@ -59,6 +59,45 @@ describe('notification counts', () => {
   });
 });
 
+describe('numbers per branch', () => {
+  const branches = (token, query = '') => request(app).get(`/api/dashboard/branches${query}`).set(auth(token));
+  const Branch = require('../models/Branch');
+  let second;
+
+  beforeAll(async () => {
+    second = await Branch.create({ tenantId: A.tenant._id, name: 'Zed empty branch' });
+    await Equipment.collection.insertOne({ tenantId: A.tenant._id, branchId: A.branch._id, name: 'Rower' });
+  });
+  afterAll(async () => { await Branch.deleteOne({ _id: second._id }); });
+
+  it('are exactly what the owner summary shows, including a branch with nobody in it', async () => {
+    const [b, s] = [await branches(A.adminToken), await summary(A.adminToken)];
+    expect(b.status).toBe(200);
+    expect(Object.keys(b.body)).toEqual(['perBranch']);
+    expect(b.body.perBranch).toEqual(s.body.perBranch);
+    expect(s.body.branchCount).toBe(2);
+    const main = b.body.perBranch.find((x) => x.branchId === String(A.branch._id));
+    // two expired (stored as active), one expiring, one later, one frozen; the deactivated one is not counted
+    expect(main).toMatchObject({ activeMembers: 2, totalMembers: 5, trainerCount: 1, equipmentCount: 1 });
+    expect(b.body.perBranch.find((x) => x.branchId === String(second._id))).toMatchObject({ activeMembers: 0, totalMembers: 0 });
+  });
+
+  it('can be narrowed to one branch', async () => {
+    const res = await branches(A.adminToken, `?branchId=${second._id}`);
+    expect(res.body.perBranch.map((x) => x.branchName)).toEqual(['Zed empty branch']);
+  });
+
+  it('never show another gym', async () => {
+    expect((await branches(B.adminToken, `?branchId=${A.branch._id}`)).body.perBranch).toEqual([]);
+    expect((await branches(B.adminToken)).body.perBranch.map((x) => x.branchId)).toEqual([String(B.branch._id)]);
+  });
+
+  it('are for the owner only', async () => {
+    expect((await branches(A.managerToken)).status).toBe(403);
+    expect((await branches(A.trainerToken)).status).toBe(403);
+  });
+});
+
 describe('one active booking per member per class', () => {
   const book = (member, session) => ({ tenantId: A.tenant._id, branchId: A.branch._id, classSessionId: session, memberId: member });
   let member; const session = new (require('mongoose').Types.ObjectId)();

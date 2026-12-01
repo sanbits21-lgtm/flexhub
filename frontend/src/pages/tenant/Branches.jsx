@@ -33,7 +33,7 @@ export default function Branches() {
   const load = () => {
     branchesAPI.list().then((res) => setBranches(res.data));
     membershipPlansAPI.list().then((res) => setPlans((res.data.data || res.data.plans || res.data).filter((p) => p.isActive)));
-    dashboardAPI.summary().then((res) => {
+    dashboardAPI.branches().then((res) => {
       const byBranch = {};
       (res.data.perBranch || []).forEach((b) => { byBranch[b.branchId] = b; });
       setMetrics(byBranch);

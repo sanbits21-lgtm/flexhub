@@ -70,7 +70,7 @@ app.use(require('./middleware/tenantHost'));
 
 // With several server processes (cluster.js) the counters are shared, so every limit stays what it says.
 const { sharedStore } = require('./utils/clusterRateStore');
-const { apiLimits } = require('./utils/apiLimits');
+const { apiLimits, loginLimits } = require('./utils/apiLimits');
 
 // Rate limiting is skipped under test: the suite fires hundreds of requests from one
 // address, including deliberate bad logins, and would otherwise trip its own limiter.
@@ -81,17 +81,6 @@ if (process.env.NODE_ENV !== 'test' || process.env.FORCE_RATE_LIMIT === 'on') {
   // Generous ceilings on the whole API — they stop accidental or abusive floods without getting in a busy gym's way.
   app.use('/api', ...apiLimits());
 
-  // Tighter limit specifically on the two login endpoints — the actual brute-force
-  // protection. Doesn't count successful logins against the limit.
-  const loginLimiter = rateLimit({
-    ...sharedStore('login'),
-    windowMs: 15 * 60 * 1000,
-    max: 10,
-    standardHeaders: true,
-    legacyHeaders: false,
-    skipSuccessfulRequests: true,
-    message: { message: 'Too many login attempts. Try again later.' },
-  });
   // Each signup creates a gym, a branch and an account, so it is limited much harder.
   app.use('/api/public/signup', rateLimit({
     ...sharedStore('signup'),
@@ -118,8 +107,10 @@ if (process.env.NODE_ENV !== 'test' || process.env.FORCE_RATE_LIMIT === 'on') {
     windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
     message: { message: 'Too many attempts. Please try again shortly.' },
   }));
-  app.use('/api/auth/login', loginLimiter);
-  app.use('/api/member-auth/login', loginLimiter);
+  // Tighter limits on the two login endpoints — the brute-force protection. Successful logins are not counted.
+  const loginLimiters = loginLimits();
+  app.use('/api/auth/login', ...loginLimiters);
+  app.use('/api/member-auth/login', ...loginLimiters);
   // Renewing a session is cheap and frequent (every few minutes while the app is open, for everyone on a gym's Wi-Fi), so only
   // refused attempts count here: guessing is still cut off. Successful renewals count towards the address's allowance above.
   app.use(['/api/auth/refresh', '/api/member-auth/refresh'], rateLimit({

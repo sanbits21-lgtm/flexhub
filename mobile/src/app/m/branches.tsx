@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Banner, Button, Card, EmptyState, ErrorText, Fab, Field, Loading, Row, Screen, Sheet } from '../../components/ui';
-import { api, type ManagerSummary } from '../../lib/api';
+import { api, type BranchNumbers } from '../../lib/api';
 import { useBranch, type Branch } from '../../lib/branch';
 import { useLoad } from '../../lib/hooks';
 import { isValidPhone, PHONE_PROBLEM } from '../../lib/phone';
 
 export default function Branches() {
   const { branches, reloadBranches } = useBranch();
-  const { data: summary, loading, error, reload } = useLoad(() => api.get<ManagerSummary>('/dashboard/summary'));
+  const { data: summary, loading, error, reload } = useLoad(() => api.get<BranchNumbers>('/dashboard/branches'));
   const [add, setAdd] = useState(false);
   const [mgrFor, setMgrFor] = useState<Branch | null>(null);
   const [f, setF] = useState({ name: '', phone: '', capacity: '' });

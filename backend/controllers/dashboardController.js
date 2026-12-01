@@ -132,15 +132,49 @@ const plansTrending = async (match, months, now) => {
     .slice(0, 5);
 };
 
+// Headline numbers per active branch (the one in `match`, or all of them): the owner's branch list and branch picker, and the
+// table on the summary.
+const branchStats = async (match, now) => {
+  const branchMatch = { tenantId: match.tenantId, isActive: true };
+  if (match.branchId) branchMatch._id = match.branchId;
+  const branches = await Branch.find(branchMatch).select('name').sort({ name: 1 }).lean();
+  const inThese = { tenantId: match.tenantId, branchId: { $in: branches.map((b) => b._id) } };
+
+  const [memberCounts, equipmentCounts, trainerCounts] = await Promise.all([
+    // Grouped over every branch so branches with zero members still show up.
+    Member.aggregate([
+      { $match: { ...inThese, isActive: true } },
+      { $group: { _id: '$branchId', activeMembers: { $sum: { $cond: [{ $and: [{ $eq: ['$membershipStatus', 'active'] }, { $gte: [{ $ifNull: ['$membershipEnd', now] }, now] }] }, 1, 0] } }, total: { $sum: 1 } } },
+    ]),
+    Equipment.aggregate([
+      { $match: inThese },
+      { $group: { _id: '$branchId', count: { $sum: 1 } } },
+    ]),
+    User.aggregate([
+      { $match: { ...inThese, role: 'trainer' } },
+      { $group: { _id: '$branchId', count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  return branches.map((b) => {
+    const m = memberCounts.find((x) => x._id.equals(b._id));
+    const e = equipmentCounts.find((x) => x._id.equals(b._id));
+    const t = trainerCounts.find((x) => x._id.equals(b._id));
+    return {
+      branchId: b._id,
+      branchName: b.name,
+      activeMembers: m?.activeMembers || 0,
+      totalMembers: m?.total || 0,
+      equipmentCount: e?.count || 0,
+      trainerCount: t?.count || 0,
+    };
+  });
+};
+
 // Tenant Admin's aggregated (or branch drill-down, when req.scope.branchId is set) dashboard.
 const tenantSummary = async (scope) => {
   const match = { tenantId: new mongoose.Types.ObjectId(scope.tenantId) };
   if (scope.branchId) match.branchId = new mongoose.Types.ObjectId(scope.branchId);
-
-  const branchMatch = { tenantId: match.tenantId, isActive: true };
-  if (match.branchId) branchMatch._id = match.branchId;
-  const branches = await Branch.find(branchMatch).select('name').sort({ name: 1 }).lean();
-  const branchIds = branches.map((b) => b._id);
 
   const months = lastNMonths(6);
   const monthWindowStart = new Date(months[0].key + '-01');
@@ -161,7 +195,7 @@ const tenantSummary = async (scope) => {
   const memberListFields = 'name phone memberCode membershipEnd branchId membershipPlanId';
 
   const [
-    activeMembers, revenueAgg, attendanceTrend, memberCounts, equipmentCounts, trainerCounts,
+    activeMembers, revenueAgg, attendanceTrend, perBranch,
     membersByMonthAgg, collectionsByMonthAgg,
     expiredCount, expiringSoonCount, expiredMembers, expiringSoonMembers,
     insights, trending,
@@ -177,19 +211,7 @@ const tenantSummary = async (scope) => {
       { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInAt' } }, count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ]),
-    // Grouped over every branch (not just match) so branches with zero members still show up.
-    Member.aggregate([
-      { $match: { tenantId: match.tenantId, branchId: { $in: branchIds }, isActive: true } },
-      { $group: { _id: '$branchId', activeMembers: { $sum: { $cond: [{ $and: [{ $eq: ['$membershipStatus', 'active'] }, { $gte: [{ $ifNull: ['$membershipEnd', now] }, now] }] }, 1, 0] } }, total: { $sum: 1 } } },
-    ]),
-    Equipment.aggregate([
-      { $match: { tenantId: match.tenantId, branchId: { $in: branchIds } } },
-      { $group: { _id: '$branchId', count: { $sum: 1 } } },
-    ]),
-    User.aggregate([
-      { $match: { tenantId: match.tenantId, branchId: { $in: branchIds }, role: 'trainer' } },
-      { $group: { _id: '$branchId', count: { $sum: 1 } } },
-    ]),
+    branchStats(match, now),
     Member.aggregate([
       { $match: { ...memberMatch, createdAt: { $gte: monthWindowStart } } },
       { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } }, count: { $sum: 1 } } },
@@ -215,20 +237,6 @@ const tenantSummary = async (scope) => {
     amount: collectionsByMonthAgg.find((x) => x._id === m.key)?.amount || 0,
   }));
 
-  const perBranch = branches.map((b) => {
-    const m = memberCounts.find((x) => x._id.equals(b._id));
-    const e = equipmentCounts.find((x) => x._id.equals(b._id));
-    const t = trainerCounts.find((x) => x._id.equals(b._id));
-    return {
-      branchId: b._id,
-      branchName: b.name,
-      activeMembers: m?.activeMembers || 0,
-      totalMembers: m?.total || 0,
-      equipmentCount: e?.count || 0,
-      trainerCount: t?.count || 0,
-    };
-  });
-
   return {
     ...insights,
     plansTrending: trending,
@@ -236,7 +244,7 @@ const tenantSummary = async (scope) => {
     revenueThisMonth: revenueAgg[0]?.revenue || 0,
     attendanceTrend,
     perBranch,
-    branchCount: branches.length,
+    branchCount: perBranch.length,
     membersByMonth,
     collectionsByMonth,
     expiredCount,
@@ -347,6 +355,13 @@ exports.getAlerts = async (req, res) => {
     Member.countDocuments({ ...lapse, membershipEnd: { $gte: now, $lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) } }),
   ]);
   res.json({ expiredCount, expiringSoonCount });
+};
+
+// Just the per-branch numbers, without the rest of the summary.
+exports.getBranches = async (req, res) => {
+  const match = { tenantId: new mongoose.Types.ObjectId(req.scope.tenantId) };
+  if (req.scope.branchId) match.branchId = new mongoose.Types.ObjectId(req.scope.branchId);
+  res.json({ perBranch: await branchStats(match, new Date()) });
 };
 
 exports.getPlatform = async (req, res) => {

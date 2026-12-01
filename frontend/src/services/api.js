@@ -230,6 +230,8 @@ export const dashboardAPI = {
   summary: (branchId) => api.get('/dashboard/summary', { params: branchId ? { branchId } : {} }),
   // Every number on the branch dashboard in one call. `date` (YYYY-MM-DD) shows another day; `branchId` narrows the owner's view.
   overview: (params) => api.get('/dashboard/overview', { params }),
+  // Just the numbers per branch (owner).
+  branches: () => api.get('/dashboard/branches'),
   // Just the two counts the top bar's bell shows.
   alerts: () => api.get('/dashboard/alerts'),
   platform: () => api.get('/dashboard/platform'),

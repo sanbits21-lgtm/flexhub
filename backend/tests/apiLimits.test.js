@@ -4,7 +4,7 @@ process.env.FORCE_RATE_LIMIT = 'on';
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const { app, request, connect, disconnect, seedTenant, auth, PASSWORD } = require('./helpers');
-const { apiLimits } = require('../utils/apiLimits');
+const { apiLimits, loginLimits } = require('../utils/apiLimits');
 
 // A small app with small allowances, so the edges can be reached in a few requests.
 const small = ({ anonymous = 3, perPerson = 5, perAddress = 14 } = {}) => {
@@ -93,6 +93,80 @@ describe('the allowances', () => {
   });
 });
 
+describe('sign-in attempts', () => {
+  // Stands in for the two sign-in routes: the password "right" gets in, anything else is refused.
+  const signInApp = ({ perAddress = 50 } = {}) => {
+    const saved = process.env.LOGIN_FAILURES_PER_ADDRESS;
+    process.env.LOGIN_FAILURES_PER_ADDRESS = String(perAddress);
+    const a = express();
+    a.set('trust proxy', 1);
+    a.use(express.json());
+    const limits = loginLimits();
+    a.use('/api/auth/login', ...limits);
+    a.use('/api/member-auth/login', ...limits);
+    a.use((req, res) => res.status(req.body.password === 'right' ? 200 : 401).json({}));
+    if (saved === undefined) delete process.env.LOGIN_FAILURES_PER_ADDRESS; else process.env.LOGIN_FAILURES_PER_ADDRESS = saved;
+    return a;
+  };
+  const tries = async (a, n, body, { from = '198.51.100.1', path = '/api/auth/login' } = {}) => {
+    const codes = [];
+    for (let i = 0; i < n; i += 1) codes.push((await request(a).post(path).set('X-Forwarded-For', from).send(body)).status);
+    return codes;
+  };
+  const count = (codes, status) => codes.filter((c) => c === status).length;
+  const wrong = (email) => ({ email, password: 'wrong' });
+
+  it('give each account ten failures from an address, without blocking the others there', async () => {
+    const a = signInApp();
+    const one = await tries(a, 13, wrong('forgetful@example.com'));
+    expect([count(one, 401), count(one, 429)]).toEqual([10, 3]);
+    expect(await tries(a, 1, { email: 'desk@example.com', password: 'right' })).toEqual([200]);
+    expect(await tries(a, 1, wrong('another@example.com'))).toEqual([401]);
+    // the same account from somewhere else has its own count
+    expect(await tries(a, 1, wrong('forgetful@example.com'), { from: '198.51.100.2' })).toEqual([401]);
+  });
+
+  it('cannot be reset by changing the spelling, or by adding a field the sign-in ignores', async () => {
+    const a = signInApp();
+    await tries(a, 10, wrong('target@example.com'));
+    expect(await tries(a, 1, wrong('  TARGET@Example.com '))).toEqual([429]);
+    expect(await tries(a, 1, { ...wrong('target@example.com'), identifier: 'fresh-count' })).toEqual([429]);
+  });
+
+  it('read members by their code or email', async () => {
+    const a = signInApp();
+    const path = '/api/member-auth/login';
+    await tries(a, 10, { identifier: 'GYM-1', password: 'wrong' }, { path });
+    expect(await tries(a, 1, { identifier: 'gym-1', password: 'wrong' }, { path })).toEqual([429]);
+    expect(await tries(a, 1, { identifier: 'GYM-2', password: 'wrong' }, { path })).toEqual([401]);
+  });
+
+  it('stop one address that tries account after account', async () => {
+    const a = signInApp({ perAddress: 12 });
+    const codes = [];
+    for (let i = 0; i < 15; i += 1) codes.push(...await tries(a, 1, wrong(`guess-${i}@example.com`)));
+    expect([count(codes, 401), count(codes, 429)]).toEqual([12, 3]);
+    expect(await tries(a, 1, wrong('guess-99@example.com'), { from: '198.51.100.3' })).toEqual([401]);
+  });
+
+  it('let one person use up only their own share of the address', async () => {
+    const a = signInApp({ perAddress: 12 });
+    await tries(a, 30, wrong('stuck@example.com')); // 10 count; the 20 refused do not
+    expect(await tries(a, 2, wrong('someone@example.com'))).toEqual([401, 401]);
+  });
+
+  it('do not count successful sign-ins', async () => {
+    const a = signInApp({ perAddress: 3 });
+    expect(count(await tries(a, 15, { email: 'busy@example.com', password: 'right' }), 200)).toBe(15);
+  });
+
+  it('cope with a body that names no account', async () => {
+    const a = signInApp();
+    expect(await tries(a, 2, { email: { $ne: null }, password: 'wrong' })).toEqual([401, 401]);
+    expect(await tries(a, 1, {})).toEqual([401]);
+  });
+});
+
 describe('on the real server', () => {
   let t;
   beforeAll(async () => { await connect(); t = await seedTenant('limits'); }, 90000);
@@ -102,6 +176,16 @@ describe('on the real server', () => {
     expect((await request(app).get('/api/auth/me').set(auth(t.managerToken))).headers['ratelimit-limit']).toBe('600');
     expect((await request(app).get('/api/auth/me')).headers['ratelimit-limit']).toBe('300');
   });
+
+  it('lets the desk sign in after someone else on the same network keeps getting their password wrong', async () => {
+    const attempt = (email, password) => request(app).post('/api/auth/login').send({ email, password });
+    const codes = [];
+    for (let i = 0; i < 12; i += 1) codes.push((await attempt(t.trainer.email, 'not-it-at-all')).status);
+    expect(codes.slice(0, 5)).toEqual([401, 401, 401, 401, 401]);
+    expect(codes.slice(5)).toEqual(Array(7).fill(429)); // the account lock first, then the limit for this account
+    expect((await attempt(t.manager.email, PASSWORD)).status).toBe(200);
+    expect((await attempt(t.admin.email, 'one-slip')).status).toBe(401);
+  }, 60000);
 
   it('does not count successful session renewals against the refresh limit, but does count refused ones', async () => {
     const login = await request(app).post('/api/auth/login').set('X-Client', 'native').send({ email: t.admin.email, password: PASSWORD });

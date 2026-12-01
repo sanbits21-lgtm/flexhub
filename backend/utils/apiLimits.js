@@ -9,7 +9,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { sharedStore } = require('./clusterRateStore');
 
 const WINDOW_MS = 15 * 60 * 1000;
-const DEFAULTS = { anonymous: 300, perPerson: 600, perAddress: 3000 };
+const DEFAULTS = { anonymous: 300, perPerson: 600, perAddress: 3000, loginPerAccount: 10, loginPerAddress: 50 };
 const positive = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
 
 // Who is asking, from a genuine and unexpired sign-in token; null for anything else (no token, forged, expired, another kind of token).
@@ -49,4 +49,39 @@ const apiLimits = () => {
   ];
 };
 
-module.exports = { apiLimits, signedInAs, DEFAULTS };
+// Which account a sign-in is trying, as the sign-in itself reads it: staff by email; members by identifier (member code or email),
+// falling back to email. Reading any other field would let someone get a fresh count by adding it.
+const accountTried = (req) => {
+  const body = req.body || {};
+  const value = req.baseUrl.startsWith('/api/member-auth') ? body.identifier || body.email : body.email;
+  return typeof value === 'string' ? value.trim().toLowerCase().slice(0, 200) : '';
+};
+
+/**
+ * The middleware for both sign-in addresses. Only failed attempts count.
+ *
+ * One allowance per address meant a few members mistyping on the gym's Wi-Fi blocked the desk and everyone else. Now each account
+ * gets its own allowance from an address, and a larger one covers the whole address, so trying many accounts is still cut off.
+ * Separately from both, an account that gets several wrong passwords is locked wherever they come from (utils/loginThrottle.js).
+ */
+const loginLimits = () => {
+  const common = { windowMs: WINDOW_MS, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true };
+  return [
+    // First, so that attempts it refuses do not use up the address's allowance: one person can take at most their own share of it.
+    rateLimit({
+      ...common,
+      ...sharedStore('login'),
+      limit: DEFAULTS.loginPerAccount,
+      keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${req.baseUrl}|${accountTried(req)}`,
+      message: { message: 'Too many login attempts for this account. Try again later.' },
+    }),
+    rateLimit({
+      ...common,
+      ...sharedStore('login-address'),
+      limit: positive('LOGIN_FAILURES_PER_ADDRESS', DEFAULTS.loginPerAddress),
+      message: { message: 'Too many login attempts from this network. Try again later.' },
+    }),
+  ];
+};
+
+module.exports = { apiLimits, loginLimits, signedInAs, DEFAULTS };

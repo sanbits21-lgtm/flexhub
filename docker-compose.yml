@@ -93,6 +93,7 @@ services:
       RATE_LIMIT_ANONYMOUS: ${RATE_LIMIT_ANONYMOUS:-}
       RATE_LIMIT_PER_PERSON: ${RATE_LIMIT_PER_PERSON:-}
       RATE_LIMIT_PER_ADDRESS: ${RATE_LIMIT_PER_ADDRESS:-}
+      LOGIN_FAILURES_PER_ADDRESS: ${LOGIN_FAILURES_PER_ADDRESS:-}
     volumes:
       - uploads:/data/uploads
     read_only: true

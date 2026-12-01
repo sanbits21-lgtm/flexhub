@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, type ManagerSummary } from './api';
+import { api, type BranchNumbers } from './api';
 import { useAuth } from './auth';
 
 export type Branch = { _id: string; name: string; phone?: string; capacity?: number; isActive?: boolean };
@@ -30,8 +30,8 @@ export function BranchProvider({ children }: { children: ReactNode }) {
     if (role !== 'tenant-admin') { setBranches([]); setBranchId(''); return; }
     try { setBranches(await api.get<Branch[]>('/branches')); } catch { /* keep the old list */ }
     try {
-      const s = await api.get<ManagerSummary>('/dashboard/summary');
-      setStats(Object.fromEntries((s.perBranch ?? []).map((b) => [b.branchId, b])));
+      const s = await api.get<BranchNumbers>('/dashboard/branches');
+      setStats(Object.fromEntries(s.perBranch.map((b) => [b.branchId, b])));
     } catch { /* the picker works without the numbers */ }
   };
   useEffect(() => { void reloadBranches(); }, [role]);

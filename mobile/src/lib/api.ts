@@ -188,6 +188,8 @@ export type MemberRow = {
 
 export type ExpiryRow = Pick<MemberRow, '_id' | 'name' | 'phone' | 'memberCode' | 'membershipEnd' | 'membershipPlanId' | 'branchId'>;
 
+// GET /dashboard/branches: headline numbers per branch (owner).
+export type BranchNumbers = { perBranch: NonNullable<ManagerSummary['perBranch']> };
 export type ManagerSummary = {
   // branch manager
   activeMembers: number;

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { BarChart, Card, Hero, HomeSkeleton, Initials, LoadError, Muted, Pill, Row, Screen, Section, colors } from '../components/ui';
+import { BarChart, Button, Card, ErrorText, Hero, HomeSkeleton, Initials, LoadError, Muted, Pill, Row, Screen, Section, colors } from '../components/ui';
 import { Sparkline, TrendArea } from '../components/OverviewCharts';
 import { api, type ManagerSummary, type Overview } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -14,7 +14,7 @@ import { useLoad } from '../lib/hooks';
 
 // The manager's home: greeting, five key numbers, how busy the gym is, today's classes, who just came in, what needs attention,
 // shortcuts, how each branch is doing and which trainers are free. Every number comes from one call (GET /dashboard/overview); how
-// each is worked out is written beside that endpoint. The owner also gets the revenue and plan charts further down.
+// each is worked out is written beside that endpoint. The owner can also open the revenue and branch charts further down.
 
 type Icon = ComponentProps<typeof Ionicons>['name'];
 const DAY = 86_400_000;
@@ -69,7 +69,9 @@ export default function ManagerHome() {
   const date = offset === 0 ? '' : isoDay(offset);
 
   const { data: o, error, loading, reload } = useLoad(() => api.get<Overview>(scoped(`/dashboard/overview${date ? `?date=${date}` : ''}`)), [branchId, date]);
-  const { data: s } = useLoad(() => (role === 'tenant-admin' ? api.get<ManagerSummary>(scoped('/dashboard/summary')) : Promise.resolve(null)), [branchId, role]);
+  // The owner's analytics need the whole summary, which is far heavier than the rest of this screen: fetched only when asked for.
+  const [analytics, setAnalytics] = useState(false);
+  const { data: s, error: summaryError, reload: reloadSummary } = useLoad(() => (role === 'tenant-admin' && analytics ? api.get<ManagerSummary>(scoped('/dashboard/summary')) : Promise.resolve(null)), [branchId, role, analytics]);
 
   // Today's numbers move: look again every minute while this screen is open.
   useEffect(() => {
@@ -240,7 +242,18 @@ export default function ManagerHome() {
         </LinearGradient>
       </Pressable>
 
-      {/* the owner's revenue and plan charts, as before */}
+      {/* the owner's revenue and branch charts */}
+      {role === 'tenant-admin' && !s && (
+        <>
+          <Section title="Business analytics" />
+          <Card style={{ gap: 10 }}>
+            <Muted>Money collected, new members and numbers for each branch.</Muted>
+            <ErrorText>{analytics ? summaryError : null}</ErrorText>
+            <Button title={analytics && summaryError ? 'Try again' : 'Show analytics'} kind="secondary" icon="bar-chart" busy={analytics && !summaryError}
+              onPress={() => { if (analytics) void reloadSummary(); else setAnalytics(true); }} />
+          </Card>
+        </>
+      )}
       {s?.collectionsByMonth && (
         <>
           <Section title="Business analytics" />

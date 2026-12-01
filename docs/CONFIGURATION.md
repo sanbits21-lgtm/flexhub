@@ -108,6 +108,7 @@ See [OPERATIONS.md](./OPERATIONS.md) for what to do with these.
 | `RATE_LIMIT_ANONYMOUS` | `300` | Requests per 15 minutes from one address that are not signed in. |
 | `RATE_LIMIT_PER_PERSON` | `600` | Requests per 15 minutes for each signed-in person (staff or member). |
 | `RATE_LIMIT_PER_ADDRESS` | `3000` | Ceiling per 15 minutes for everything from one address, such as a whole gym's Wi-Fi. Raise it for a very large gym. |
+| `LOGIN_FAILURES_PER_ADDRESS` | `50` | Failed sign-ins per 15 minutes from one address, over all accounts. Each account also has its own allowance of 10 from an address, and the wrong-password lockout. |
 | `CLUSTER_WORKERS` | `1` | How many copies of the server run, to use more than one processor core: a number, or `auto` for one per core. Only the first runs the database migrations and the daily jobs, and all share the same rate limits. Each copy needs its own memory (allow 150 MB at the very least, more for a large gym) and its own database connections (up to 100). |
 | `PASSWORD_THREADS` | spare cores, up to 4 (1 in each worker) | Threads that check passwords, so sign-ins do not hold up other requests. `0` does the work on the main thread. |
 
