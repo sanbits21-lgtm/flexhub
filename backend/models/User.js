@@ -45,6 +45,8 @@ userSchema.index({ passwordResetTokenHash: 1 }, { sparse: true });
 
 userSchema.index({ tenantId: 1, branchId: 1 });
 userSchema.index({ role: 1 });
+// "This gym's trainers": without it the search walked every gym's trainers.
+userSchema.index({ tenantId: 1, role: 1 });
 
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();

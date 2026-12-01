@@ -15,17 +15,20 @@ const bookingSchema = new mongoose.Schema({
   markedAt: { type: Date, default: null },
 }, { timestamps: true });
 
-bookingSchema.index({ tenantId: 1, branchId: 1 });
-// Bookings over time for the whole gym (the dashboard's monthly counts, the bookings list).
-bookingSchema.index({ tenantId: 1, bookedAt: -1 });
+// Bookings over time, for the gym or one branch (the dashboard's monthly counts, the bookings list). status rides along so the
+// counts are answered from the index alone instead of reading every booking.
+bookingSchema.index({ tenantId: 1, branchId: 1, bookedAt: -1, status: 1 });
+bookingSchema.index({ tenantId: 1, bookedAt: -1, status: 1 });
 // Capacity counts and waitlist ordering both filter/group on this pair.
 bookingSchema.index({ classSessionId: 1, status: 1 });
 // Blocks a member from having two simultaneous ACTIVE bookings on the same session
 // (booked/waitlisted/attended/no-show), but a fresh booking after a cancel just works —
 // the partial filter excludes cancelled rows from the uniqueness constraint entirely.
+// The statuses are listed one by one because MongoDB refuses "not cancelled" in an index filter: written that way this index
+// was never built, and the same member could be booked twice.
 bookingSchema.index(
   { memberId: 1, classSessionId: 1 },
-  { unique: true, partialFilterExpression: { status: { $ne: 'cancelled' } } }
+  { unique: true, partialFilterExpression: { status: { $in: ['booked', 'waitlisted', 'attended', 'no-show'] } } }
 );
 
 // Gym isolation: this record may only point at records of its own gym (see utils/tenantRefs.js).

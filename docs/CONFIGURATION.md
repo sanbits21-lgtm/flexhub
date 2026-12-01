@@ -105,6 +105,9 @@ See [OPERATIONS.md](./OPERATIONS.md) for what to do with these.
 
 | Setting | Default | What it does |
 |---|---|---|
+| `RATE_LIMIT_ANONYMOUS` | `300` | Requests per 15 minutes from one address that are not signed in. |
+| `RATE_LIMIT_PER_PERSON` | `600` | Requests per 15 minutes for each signed-in person (staff or member). |
+| `RATE_LIMIT_PER_ADDRESS` | `3000` | Ceiling per 15 minutes for everything from one address, such as a whole gym's Wi-Fi. Raise it for a very large gym. |
 | `CLUSTER_WORKERS` | `1` | How many copies of the server run, to use more than one processor core: a number, or `auto` for one per core. Only the first runs the database migrations and the daily jobs, and all share the same rate limits. Each copy needs its own memory (allow 150 MB at the very least, more for a large gym) and its own database connections (up to 100). |
 | `PASSWORD_THREADS` | spare cores, up to 4 (1 in each worker) | Threads that check passwords, so sign-ins do not hold up other requests. `0` does the work on the main thread. |
 
@@ -136,4 +139,4 @@ run the daily jobs and count rate limits separately.
 | Grace after a paid plan ends | 3 days, then read-only |
 | Plan-ending reminders | 7 days before, 1 day before, and when it ends; checked every 6 hours |
 | Default request body size | 100 KB (5 MB for bulk member import and profile photos) |
-| API rate limit | 300 requests per 15 minutes per address (sign-up, confirmation and refresh have their own, see SECURITY.md) |
+| API rate limit | Adjustable, see "Handling more traffic" (sign-in, sign-up, confirmation and refresh have their own fixed limits, see SECURITY.md) |

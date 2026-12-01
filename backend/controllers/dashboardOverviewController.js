@@ -34,10 +34,20 @@ const DEFAULT_TZ = 'Asia/Kolkata';
 
 // ---------- time zones ----------
 
+// Building a formatter is slow, and one dashboard names some sixty days: build one per time zone and keep it. (An unknown zone
+// makes the constructor throw, so only real zones are ever kept.)
+const formatters = new Map();
+const formatterFor = (tz) => {
+  let f = formatters.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    formatters.set(tz, f);
+  }
+  return f;
+};
 const partsIn = (d, tz) => {
-  const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
   const o = {};
-  f.formatToParts(d).forEach((p) => { o[p.type] = p.value; });
+  formatterFor(tz).formatToParts(d).forEach((p) => { o[p.type] = p.value; });
   return o;
 };
 const offsetMs = (d, tz) => {
@@ -53,7 +63,7 @@ const startOfDay = (d, tz) => {
   return new Date(t);
 };
 const dayKey = (d, tz) => { const p = partsIn(d, tz); return `${p.year}-${p.month}-${p.day}`; };
-const validTz = (tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+const validTz = (tz) => { try { formatterFor(tz); return true; } catch { return false; } };
 
 const pct = (cur, prev) => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null);
 
@@ -80,10 +90,9 @@ const checkinsBlock = async (match, day, now, tz) => {
   const upTo = isToday ? now : dayEnd;
   const prevStart = new Date(day.getTime() - DAY);
   const prevUpTo = new Date(prevStart.getTime() + (upTo.getTime() - day.getTime()));
-  const [cur, prev, week, hourly, month] = await Promise.all([
+  const [cur, prev, hourly, month] = await Promise.all([
     Attendance.countDocuments({ ...match, checkInAt: { $gte: day, $lt: upTo } }),
     Attendance.countDocuments({ ...match, checkInAt: { $gte: prevStart, $lt: prevUpTo } }),
-    byDay(Attendance, match, 'checkInAt', new Date(day.getTime() - 6 * DAY), dayEnd, tz),
     Attendance.aggregate([
       { $match: { ...match, checkInAt: { $gte: day, $lt: dayEnd } } },
       { $group: { _id: { $hour: { date: '$checkInAt', timezone: tz } }, count: { $sum: 1 } } },
@@ -92,23 +101,23 @@ const checkinsBlock = async (match, day, now, tz) => {
   ]);
   const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, count: hourly.find((r) => r._id === h)?.count || 0 }));
   const peak = hours.reduce((best, h) => (h.count > best.count ? h : best), { hour: null, count: 0 });
+  const week = dailySeries(month, day, 7, tz); // the last seven days of the same thirty
   return {
-    value: cur, previous: prev, changePct: pct(cur, prev), series: dailySeries(week, day, 7, tz),
-    trend: { today: hours, week: dailySeries(week, day, 7, tz), month: dailySeries(month, day, 30, tz) },
+    value: cur, previous: prev, changePct: pct(cur, prev), series: week,
+    trend: { today: hours, week, month: dailySeries(month, day, 30, tz) },
     peak: peak.count ? peak : null,
   };
 };
 
 const newMembersBlock = async (match, day, tz) => {
-  const dayEnd = new Date(day.getTime() + DAY);
-  const from = new Date(day.getTime() - 6 * DAY);
-  const prevFrom = new Date(day.getTime() - 13 * DAY);
-  const [cur, prev, week] = await Promise.all([
-    Member.countDocuments({ ...match, createdAt: { $gte: from, $lt: dayEnd } }),
-    Member.countDocuments({ ...match, createdAt: { $gte: prevFrom, $lt: from } }),
-    byDay(Member, match, 'createdAt', from, dayEnd, tz),
-  ]);
-  return { value: cur, previous: prev, changePct: pct(cur, prev), series: dailySeries(week, day, 7, tz) };
+  // One question for both weeks: joins per day over fourteen days, the earlier seven against the later seven.
+  const rows = await byDay(Member, match, 'createdAt', new Date(day.getTime() - 13 * DAY), new Date(day.getTime() + DAY), tz);
+  const days = dailySeries(rows, day, 14, tz);
+  const total = (list) => list.reduce((n, d) => n + d.count, 0);
+  const series = days.slice(7);
+  const cur = total(series);
+  const prev = total(days.slice(0, 7));
+  return { value: cur, previous: prev, changePct: pct(cur, prev), series };
 };
 
 const paymentsBlock = async (match, now) => {

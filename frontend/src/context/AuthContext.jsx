@@ -25,6 +25,8 @@ export function AuthProvider({ children }) {
     try { localStorage.removeItem('token'); } catch { /* storage unavailable */ } // the long-lived token of older versions
     // The access token lives only in memory, so a page load starts by renewing it from the refresh
     // cookie. No cookie (never signed in, or signed out) simply means "not logged in".
+    // The member app (/member...) signs members in itself and never has a staff session: do not ask for one on every load.
+    if (/^\/member(\/|$)/.test(window.location.pathname)) { setLoading(false); return; }
     refreshAccessToken()
       .then(() => authAPI.me())
       .then((res) => { setUser(res.data.user); setFeatures(res.data.features); setSubscription(res.data.subscription); if (res.data.brand) setBrand(res.data.brand); rememberSignedIn(true); })

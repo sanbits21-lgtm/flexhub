@@ -70,22 +70,16 @@ app.use(require('./middleware/tenantHost'));
 
 // With several server processes (cluster.js) the counters are shared, so every limit stays what it says.
 const { sharedStore } = require('./utils/clusterRateStore');
+const { apiLimits } = require('./utils/apiLimits');
 
 // Rate limiting is skipped under test: the suite fires hundreds of requests from one
 // address, including deliberate bad logins, and would otherwise trip its own limiter.
-// (test/rateLimit.test.js switches it back on.) It MUST be mounted before the public routes:
+// (tests/security.test.js and tests/apiLimits.test.js switch it back on.) It MUST be mounted before the public routes:
 // a route that answers first never reaches a limiter that comes after it, which is how the
 // sign-up limits once sat there doing nothing.
 if (process.env.NODE_ENV !== 'test' || process.env.FORCE_RATE_LIMIT === 'on') {
-  // Generous ceiling on the whole API — defends against accidental/abusive floods
-  // without getting in normal users' way.
-  app.use('/api', rateLimit({
-    ...sharedStore('api'),
-    windowMs: 15 * 60 * 1000,
-    max: 300,
-    standardHeaders: true,
-    legacyHeaders: false,
-  }));
+  // Generous ceilings on the whole API — they stop accidental or abusive floods without getting in a busy gym's way.
+  app.use('/api', ...apiLimits());
 
   // Tighter limit specifically on the two login endpoints — the actual brute-force
   // protection. Doesn't count successful logins against the limit.
@@ -126,11 +120,11 @@ if (process.env.NODE_ENV !== 'test' || process.env.FORCE_RATE_LIMIT === 'on') {
   }));
   app.use('/api/auth/login', loginLimiter);
   app.use('/api/member-auth/login', loginLimiter);
-  // Renewing a session is cheap and frequent (every few minutes while the app is open), so the
-  // ceiling is higher than for logins, but a stolen refresh token cannot be hammered either.
+  // Renewing a session is cheap and frequent (every few minutes while the app is open, for everyone on a gym's Wi-Fi), so only
+  // refused attempts count here: guessing is still cut off. Successful renewals count towards the address's allowance above.
   app.use(['/api/auth/refresh', '/api/member-auth/refresh'], rateLimit({
     ...sharedStore('refresh'),
-    windowMs: 15 * 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false,
+    windowMs: 15 * 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true,
     message: { message: 'Too many attempts. Please try again shortly.' },
   }));
 }

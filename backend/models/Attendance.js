@@ -10,7 +10,8 @@ const attendanceSchema = new mongoose.Schema({
   recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });
 
-attendanceSchema.index({ tenantId: 1, branchId: 1, checkInAt: -1 });
+// memberId rides along so "how many different members came" is answered from the index alone.
+attendanceSchema.index({ tenantId: 1, branchId: 1, checkInAt: -1, memberId: 1 });
 attendanceSchema.index({ memberId: 1, checkInAt: -1 });
 // Gym-wide questions ("check-ins this week") name the gym and a time, not a branch: without this they read every check-in the gym ever had.
 attendanceSchema.index({ tenantId: 1, checkInAt: -1 });

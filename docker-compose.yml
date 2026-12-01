@@ -90,6 +90,9 @@ services:
       WHATSAPP_DAILY_CAP: ${WHATSAPP_DAILY_CAP:-}
       CLUSTER_WORKERS: ${CLUSTER_WORKERS:-} # server processes (a number or auto); raise APP_MEM_LIMIT with it
       PASSWORD_THREADS: ${PASSWORD_THREADS:-}
+      RATE_LIMIT_ANONYMOUS: ${RATE_LIMIT_ANONYMOUS:-}
+      RATE_LIMIT_PER_PERSON: ${RATE_LIMIT_PER_PERSON:-}
+      RATE_LIMIT_PER_ADDRESS: ${RATE_LIMIT_PER_ADDRESS:-}
     volumes:
       - uploads:/data/uploads
     read_only: true

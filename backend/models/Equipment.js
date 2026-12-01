@@ -15,6 +15,8 @@ const equipmentSchema = new mongoose.Schema({
 
 equipmentSchema.index({ tenantId: 1, branchId: 1 });
 equipmentSchema.index({ nextServiceDue: 1 });
+// "What is due for service at this gym": without it the search walked every gym's overdue equipment.
+equipmentSchema.index({ tenantId: 1, nextServiceDue: 1 });
 
 // Gym isolation: this record may only point at records of its own gym (see utils/tenantRefs.js).
 equipmentSchema.plugin(require('../utils/tenantRefs'), { branchId: 'Branch' });

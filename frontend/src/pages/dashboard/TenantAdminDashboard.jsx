@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BarChart3, Building2, CalendarCheck, CreditCard, Dumbbell, IndianRupee, QrCode, TrendingUp, UserPlus, Users, Activity } from 'lucide-react';
-import { dashboardAPI, paymentsAPI } from '../../services/api';
+import { branchesAPI, dashboardAPI, paymentsAPI } from '../../services/api';
 import StatCard from '../../components/StatCard';
 import Widget from '../../components/Widget';
 import DataTable from '../../components/DataTable';
@@ -119,10 +119,18 @@ function TenantAnalytics({ data, reload }) {
 }
 
 // The owner opens on the overview (the same screen a branch manager has, for the whole gym or one branch); the revenue, plan and
-// per-branch analytics that were the dashboard before are on the second tab.
-export default function TenantAdminDashboard({ data, reload }) {
+// per-branch analytics that were the dashboard before are on the second tab, and are only fetched when it is opened.
+export default function TenantAdminDashboard() {
   const [tab, setTab] = useState('overview');
-  const branches = (data.perBranch || []).map((b) => ({ _id: b.branchId, name: b.branchName }));
+  const [branches, setBranches] = useState([]);
+  const [data, setData] = useState(null);
+
+  useEffect(() => {
+    branchesAPI.list().then((res) => setBranches(res.data.filter((b) => b.isActive !== false).sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {});
+  }, []);
+  const loadSummary = () => dashboardAPI.summary().then((res) => setData(res.data));
+  useEffect(() => { if (tab === 'analytics') loadSummary(); }, [tab]);
+
   return (
     <div>
       <div role="tablist" aria-label="Dashboard view" className="flex gap-2 px-4 pt-4 sm:px-6">
@@ -130,7 +138,8 @@ export default function TenantAdminDashboard({ data, reload }) {
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${tab === k ? 'bg-accent-strong text-white dark:bg-accent dark:text-accent-ink' : 'border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300'}`}>{l}</button>
         ))}
       </div>
-      {tab === 'overview' ? <BranchOverview branches={branches} showBranchPicker /> : <TenantAnalytics data={data} reload={reload} />}
+      {tab === 'overview' && <BranchOverview branches={branches} showBranchPicker />}
+      {tab === 'analytics' && (data ? <TenantAnalytics data={data} reload={loadSummary} /> : <div className="p-6 text-gray-500 dark:text-gray-400">Loading...</div>)}
     </div>
   );
 }

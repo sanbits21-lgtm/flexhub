@@ -67,8 +67,15 @@ How it behaves:
 | Sign-up | 5 per hour per address (`SIGNUP_PER_HOUR`) |
 | Email confirmation and resend | 20 per hour per address |
 | Sign-in | 10 failed per 15 minutes per address |
-| Session refresh | 120 per 15 minutes per address |
-| Everything else under `/api` | 300 per 15 minutes per address |
+| Session refresh | 120 **refused** per 15 minutes per address (successful renewals are not counted here) |
+| Everything under `/api`, signed out | 300 per 15 minutes per address (`RATE_LIMIT_ANONYMOUS`) |
+| Everything under `/api`, signed in | 600 per 15 minutes per person (`RATE_LIMIT_PER_PERSON`) |
+| Ceiling over all of it | 3000 per 15 minutes per address (`RATE_LIMIT_PER_ADDRESS`) |
+
+A gym shares one internet address between the desk and every member on its Wi-Fi, so a signed-in person has their own
+allowance. Only a genuine, unexpired sign-in token earns it; a forged or expired one counts as signed out. The trade-off:
+someone holding several real accounts can now send up to the address ceiling from one place, where it used to be 300.
+WhatsApp's delivery reports (`/api/whatsapp/hook/…`, signed by Meta) are held to the ceiling only.
 
 These are mounted **before** the public routes (a route that answers first never reaches a limiter
 placed after it, which once left the sign-up limits doing nothing; a test now pins it).

@@ -15,7 +15,7 @@ function useAlerts(enabled) {
   useEffect(() => {
     if (!enabled) return undefined;
     let cancelled = false;
-    const load = () => dashboardAPI.summary().then((res) => {
+    const load = () => dashboardAPI.alerts().then((res) => {
       if (cancelled) return;
       const d = res.data || {};
       setItems([

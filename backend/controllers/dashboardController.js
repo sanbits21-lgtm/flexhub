@@ -139,7 +139,7 @@ const tenantSummary = async (scope) => {
 
   const branchMatch = { tenantId: match.tenantId, isActive: true };
   if (match.branchId) branchMatch._id = match.branchId;
-  const branches = await Branch.find(branchMatch).select('name').sort({ name: 1 });
+  const branches = await Branch.find(branchMatch).select('name').sort({ name: 1 }).lean();
   const branchIds = branches.map((b) => b._id);
 
   const months = lastNMonths(6);
@@ -164,6 +164,7 @@ const tenantSummary = async (scope) => {
     activeMembers, revenueAgg, attendanceTrend, memberCounts, equipmentCounts, trainerCounts,
     membersByMonthAgg, collectionsByMonthAgg,
     expiredCount, expiringSoonCount, expiredMembers, expiringSoonMembers,
+    insights, trending,
   ] = await Promise.all([
     // Active = not lapsed: the stored status alone still reads 'active' after the end date passes.
     Member.countDocuments({ $and: [memberMatch, statusFilter('active', now)] }),
@@ -199,12 +200,12 @@ const tenantSummary = async (scope) => {
     ]),
     Member.countDocuments({ ...lapseTrackMatch, membershipEnd: { $lt: now } }),
     Member.countDocuments({ ...lapseTrackMatch, membershipEnd: { $gte: now, $lte: soonWindow } }),
-    Member.find({ ...lapseTrackMatch, membershipEnd: { $lt: now } }).select(memberListFields).sort({ membershipEnd: -1 }).limit(20),
-    Member.find({ ...lapseTrackMatch, membershipEnd: { $gte: now, $lte: soonWindow } }).select(memberListFields).sort({ membershipEnd: 1 }).limit(20),
+    Member.find({ ...lapseTrackMatch, membershipEnd: { $lt: now } }).select(memberListFields).sort({ membershipEnd: -1 }).limit(20).lean(),
+    Member.find({ ...lapseTrackMatch, membershipEnd: { $gte: now, $lte: soonWindow } }).select(memberListFields).sort({ membershipEnd: 1 }).limit(20).lean(),
+    classInsights(match, months),
+    plansTrending(match, months, now),
   ]);
 
-  const insights = await classInsights(match, months);
-  const trending = await plansTrending(match, months, now);
   const membersByMonth = months.map((m) => ({
     month: m.label,
     count: membersByMonthAgg.find((x) => x._id === m.key)?.count || 0,
@@ -258,7 +259,7 @@ const branchSummary = async (scope) => {
 
   const [
     activeMembers, todaysCheckins, expiringSoon, maintenanceDue, revenueAgg,
-    expiredCount, expiredMembers, expiringSoonMembers,
+    expiredCount, expiredMembers, expiringSoonMembers, insights,
   ] = await Promise.all([
     Member.countDocuments({ $and: [memberMatch, statusFilter('active', now)] }),
     Attendance.countDocuments({ ...match, checkInAt: { $gte: todayStart } }),
@@ -269,11 +270,11 @@ const branchSummary = async (scope) => {
       { $group: { _id: null, revenue: { $sum: '$amount' } } },
     ]),
     Member.countDocuments({ ...lapseTrackMatch, membershipEnd: { $lt: now } }),
-    Member.find({ ...lapseTrackMatch, membershipEnd: { $lt: now } }).select(memberListFields).sort({ membershipEnd: -1 }).limit(20),
-    Member.find({ ...lapseTrackMatch, membershipEnd: { $gte: now, $lte: soonWindow } }).select(memberListFields).sort({ membershipEnd: 1 }).limit(20),
+    Member.find({ ...lapseTrackMatch, membershipEnd: { $lt: now } }).select(memberListFields).sort({ membershipEnd: -1 }).limit(20).lean(),
+    Member.find({ ...lapseTrackMatch, membershipEnd: { $gte: now, $lte: soonWindow } }).select(memberListFields).sort({ membershipEnd: 1 }).limit(20).lean(),
+    classInsights(match, lastNMonths(6)),
   ]);
 
-  const insights = await classInsights(match, lastNMonths(6));
   return {
     ...insights,
     activeMembers,
@@ -334,6 +335,18 @@ exports.getSummary = async (req, res) => {
     default:
       return res.status(403).json({ message: 'Unknown role' });
   }
+};
+
+// The two counts behind the bell in the top bar, on every staff screen. Same definition as the summary, without working out the
+// rest of it (the bell used to ask for the whole dashboard every time).
+exports.getAlerts = async (req, res) => {
+  const now = new Date();
+  const lapse = { ...req.scope, isActive: true, membershipStatus: { $in: ['active', 'expired'] } };
+  const [expiredCount, expiringSoonCount] = await Promise.all([
+    Member.countDocuments({ ...lapse, membershipEnd: { $lt: now } }),
+    Member.countDocuments({ ...lapse, membershipEnd: { $gte: now, $lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) } }),
+  ]);
+  res.json({ expiredCount, expiringSoonCount });
 };
 
 exports.getPlatform = async (req, res) => {
