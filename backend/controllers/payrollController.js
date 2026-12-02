@@ -3,12 +3,13 @@ const Payee = require('../models/Payee');
 const User = require('../models/User');
 const Branch = require('../models/Branch');
 const q = require('../utils/query');
+const { DEFAULT_TZ, monthKey } = require('../utils/zonedTime');
 const { logAudit } = require('../utils/audit');
 
 // Monthly pay for trainers and branch managers (from the salary on their account) and for other staff (the Payees list).
 // Owner only: salaries are not something a branch manager sees.
 
-const monthNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const monthNow = () => monthKey(new Date(), DEFAULT_TZ);
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const readMonth = (value) => {
   const m = q.str(value, 'month', 7) || monthNow();

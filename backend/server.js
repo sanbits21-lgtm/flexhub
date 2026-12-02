@@ -1,4 +1,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+// The whole server keeps the gyms' time, whatever the host's clock is set to (usually UTC): a recurring class entered for 7:00,
+// plan end dates and the dates written into messages all follow it. Set before anything reads a date.
+process.env.TZ = require('./utils/zonedTime').DEFAULT_TZ;
 // Error tracking starts first so it sees everything. Does nothing unless SENTRY_DSN is set.
 require('./utils/errorTracking').init();
 const cluster = require('cluster');

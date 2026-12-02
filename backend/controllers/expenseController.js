@@ -4,6 +4,7 @@ const Branch = require('../models/Branch');
 const Equipment = require('../models/Equipment');
 const MemberPayment = require('../models/MemberPayment');
 const q = require('../utils/query');
+const { DEFAULT_TZ, dayKey, dayStart, monthsIn } = require('../utils/zonedTime');
 const { logAudit } = require('../utils/audit');
 const { checkPhoto, storePhoto, removePhotoFile, sendPhoto } = require('../utils/photos');
 
@@ -11,7 +12,9 @@ const { SALARY_CATEGORIES } = Expense;
 const RECEIPT_FOLDER = 'expense-receipts';
 const isAdmin = (req) => req.user.role === 'tenant-admin';
 const oid = (v) => new mongoose.Types.ObjectId(String(v));
-const dayEnd = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+// The first and last instant of the day a date names, on the gym's clock.
+const dayFirst = (d) => dayStart(dayKey(d, DEFAULT_TZ), DEFAULT_TZ);
+const dayEnd = (d) => new Date(dayFirst(new Date(dayFirst(d).getTime() + 36 * 60 * 60 * 1000)).getTime() - 1);
 
 // What this person may see. The owner sees everything (a branch only when drilling into one); a branch manager sees
 // their own branch, and never salaries.
@@ -135,8 +138,9 @@ exports.getReceipt = async (req, res) => {
 exports.summary = async (req, res) => {
   const admin = isAdmin(req);
   const now = new Date();
-  const from = q.date(req.query.from, 'from') || new Date(now.getFullYear(), now.getMonth(), 1);
-  const to = q.date(req.query.to, 'to') ? dayEnd(q.date(req.query.to, 'to')) : new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const [thisMonth] = monthsIn(1, now, DEFAULT_TZ);
+  const from = q.date(req.query.from, 'from') ? dayFirst(q.date(req.query.from, 'from')) : thisMonth.start;
+  const to = q.date(req.query.to, 'to') ? dayEnd(q.date(req.query.to, 'to')) : thisMonth.end;
 
   const tenantId = oid(req.scope.tenantId);
   const branch = req.scope.branchId ? { branchId: oid(req.scope.branchId) } : {};
@@ -144,12 +148,9 @@ exports.summary = async (req, res) => {
   const paymentMatch = { tenantId, status: 'paid', ...branch };
 
   // Six calendar months ending with the month of `to`.
-  const months = Array.from({ length: 6 }, (_, i) => {
-    const m = new Date(to.getFullYear(), to.getMonth() - (5 - i), 1);
-    return { key: `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`, label: m.toLocaleString('en-US', { month: 'short', year: '2-digit' }) };
-  });
-  const windowStart = new Date(`${months[0].key}-01`);
-  const byMonth = (field) => ({ $dateToString: { format: '%Y-%m', date: field } });
+  const months = monthsIn(6, to, DEFAULT_TZ);
+  const windowStart = months[0].start;
+  const byMonth = (field) => ({ $dateToString: { format: '%Y-%m', date: field, timezone: DEFAULT_TZ } });
 
   const [byCategory, byBranch, collectedAgg, expMonthly, payMonthly] = await Promise.all([
     Expense.aggregate([{ $match: { ...expenseMatch, date: { $gte: from, $lte: to } } }, { $group: { _id: '$category', total: { $sum: '$amount' } } }, { $sort: { total: -1 } }]),

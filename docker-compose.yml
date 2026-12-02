@@ -94,6 +94,7 @@ services:
       RATE_LIMIT_PER_PERSON: ${RATE_LIMIT_PER_PERSON:-}
       RATE_LIMIT_PER_ADDRESS: ${RATE_LIMIT_PER_ADDRESS:-}
       LOGIN_FAILURES_PER_ADDRESS: ${LOGIN_FAILURES_PER_ADDRESS:-}
+      APP_TZ: ${APP_TZ:-} # the gyms' time zone; empty = Asia/Kolkata
     volumes:
       - uploads:/data/uploads
     read_only: true

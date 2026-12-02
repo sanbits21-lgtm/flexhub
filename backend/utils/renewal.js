@@ -22,15 +22,16 @@ const nextPeriod = (member, plan, now = new Date(), { keepRemaining = false } = 
   return { start, end: addPlanDuration(start, plan.durationUnit) };
 };
 
-/** Extends the membership and records a paid payment. `filter` narrows which member may be updated (the caller's scope). */
+/**
+ * Records a paid payment and extends the membership. `filter` narrows which member may be updated (the caller's scope).
+ *
+ * The payment is written first. If that fails nothing has changed and it is safe to try again; the other way round, a failure
+ * left the membership already extended, and trying again extended it a second time for one payment. If extending then fails, the
+ * payment just written is taken back out.
+ */
 const applyRenewal = async ({ member, plan, amount, method, upiId, gatewayRef, keepRemaining = false, filter = { _id: member._id, tenantId: member.tenantId } }) => {
   const now = new Date();
   const { start, end } = nextPeriod(member, plan, now, { keepRemaining });
-  const updated = await Member.findOneAndUpdate(
-    filter,
-    { membershipPlanId: plan._id, membershipStart: start, membershipEnd: end, membershipStatus: 'active' },
-    { new: true },
-  ).select('-password');
   const payment = await MemberPayment.create({
     tenantId: member.tenantId,
     branchId: member.branchId,
@@ -44,6 +45,18 @@ const applyRenewal = async ({ member, plan, amount, method, upiId, gatewayRef, k
     invoiceNumber: newInvoiceNumber(),
     paidAt: now,
   });
+  let updated;
+  try {
+    updated = await Member.findOneAndUpdate(
+      filter,
+      { membershipPlanId: plan._id, membershipStart: start, membershipEnd: end, membershipStatus: 'active' },
+      { new: true },
+    ).select('-password');
+    if (!updated) throw Object.assign(new Error('Member not found'), { status: 404 });
+  } catch (err) {
+    await MemberPayment.deleteOne({ _id: payment._id }).catch((e) => console.error(`Renewal: payment ${payment._id} was recorded but the membership was not extended, and the payment could not be removed: ${e.message}`));
+    throw err;
+  }
   return { updated, payment, start, end };
 };
 

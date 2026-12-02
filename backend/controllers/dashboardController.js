@@ -13,24 +13,13 @@ const Booking = require('../models/Booking');
 const MembershipPlan = require('../models/MembershipPlan');
 const ClassSession = require('../models/ClassSession');
 const ClassType = require('../models/ClassType');
+const { DEFAULT_TZ, zoneOf, startOfDay, dayStart, monthKey, monthsIn } = require('../utils/zonedTime');
 
-const startOfMonth = () => {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1);
-};
-
-// Chronological list of the last n month buckets (oldest first), each with a
-// Mongo-groupable '%Y-%m' key and a short display label for chart axes.
-const lastNMonths = (n) => {
-  const start = startOfMonth();
-  return Array.from({ length: n }, (_, i) => {
-    const m = new Date(start.getFullYear(), start.getMonth() - (n - 1 - i), 1);
-    return {
-      key: `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`,
-      label: m.toLocaleString('en-US', { month: 'short', year: '2-digit' }),
-    };
-  });
-};
+// "This month", "today" and the month buckets are the gym's, not the server's (see utils/zonedTime.js).
+const startOfMonth = (tz = DEFAULT_TZ) => dayStart(`${monthKey(new Date(), tz)}-01`, tz);
+const lastNMonths = (n, tz = DEFAULT_TZ) => monthsIn(n, new Date(), tz);
+const zoneFor = async (match) => (match.branchId ? zoneOf(await Branch.findOne({ _id: match.branchId, tenantId: match.tenantId }).select('timezone').lean()) : DEFAULT_TZ);
+const monthOf = (field, tz) => ({ $dateToString: { format: '%Y-%m', date: field, timezone: tz } });
 
 const platformSummary = async () => {
   const [tenantsByPlan, totalTenants, activeTenants, mrrAgg] = await Promise.all([
@@ -53,9 +42,9 @@ const platformSummary = async () => {
 // The class side of the dashboard: bookings made this month (and the last six months, for the card's sparkline),
 // the next few scheduled sessions with how full they are, and the activities the gym offers. `match` carries the
 // tenant, and the branch when one is selected. All of it is empty for a gym that does not run classes.
-const classInsights = async (match, months) => {
+const classInsights = async (match, months, tz) => {
   const now = new Date();
-  const windowStart = new Date(months[0].key + '-01');
+  const windowStart = months[0].start;
   const live = { $in: ['booked', 'attended'] };
   const typeMatch = { tenantId: match.tenantId, isActive: true };
   if (match.branchId) typeMatch.$or = [{ branchId: null }, { branchId: match.branchId }];
@@ -63,7 +52,7 @@ const classInsights = async (match, months) => {
   const [bookingsAgg, upcoming, types] = await Promise.all([
     Booking.aggregate([
       { $match: { ...match, status: live, bookedAt: { $gte: windowStart } } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$bookedAt' } }, count: { $sum: 1 } } },
+      { $group: { _id: monthOf('$bookedAt', tz), count: { $sum: 1 } } },
     ]),
     ClassSession.find({ ...match, status: 'scheduled', startAt: { $gte: now } })
       .sort({ startAt: 1 }).limit(4).populate('classTypeId', 'name').populate('branchId', 'name').lean(),
@@ -97,12 +86,12 @@ const classInsights = async (match, months) => {
 // Which membership plans are selling. A paid payment tied to a plan is one sale of it (a new member or a renewal), so this
 // counts those per plan for each of the last six months, against how many active members are on the plan today.
 // `match` carries the tenant, and the branch when one is selected.
-const plansTrending = async (match, months, now) => {
-  const windowStart = new Date(months[0].key + '-01');
+const plansTrending = async (match, months, now, tz) => {
+  const windowStart = months[0].start;
   const [sales, active] = await Promise.all([
     MemberPayment.aggregate([
       { $match: { ...match, status: 'paid', membershipPlanId: { $ne: null }, paidAt: { $gte: windowStart } } },
-      { $group: { _id: { plan: '$membershipPlanId', month: { $dateToString: { format: '%Y-%m', date: '$paidAt' } } }, count: { $sum: 1 }, amount: { $sum: '$amount' } } },
+      { $group: { _id: { plan: '$membershipPlanId', month: monthOf('$paidAt', tz) }, count: { $sum: 1 }, amount: { $sum: '$amount' } } },
     ]),
     Member.aggregate([
       { $match: { ...match, isActive: true, membershipPlanId: { $ne: null }, ...statusFilter('active', now) } },
@@ -177,8 +166,9 @@ const tenantSummary = async (scope) => {
   const match = { tenantId: new mongoose.Types.ObjectId(scope.tenantId) };
   if (scope.branchId) match.branchId = new mongoose.Types.ObjectId(scope.branchId);
 
-  const months = lastNMonths(6);
-  const monthWindowStart = new Date(months[0].key + '-01');
+  const tz = await zoneFor(match);
+  const months = lastNMonths(6, tz);
+  const monthWindowStart = months[0].start;
 
   // "Expired" is derived live from membershipEnd, not the manually-set membershipStatus
   // field, so it stays correct even if a branch-manager never flips a lapsed member's
@@ -204,29 +194,29 @@ const tenantSummary = async (scope) => {
     // Active = not lapsed: the stored status alone still reads 'active' after the end date passes.
     Member.countDocuments({ $and: [memberMatch, statusFilter('active', now)] }),
     MemberPayment.aggregate([
-      { $match: { ...match, status: 'paid', paidAt: { $gte: startOfMonth() } } },
+      { $match: { ...match, status: 'paid', paidAt: { $gte: startOfMonth(tz) } } },
       { $group: { _id: null, revenue: { $sum: '$amount' } } },
     ]),
     Attendance.aggregate([
       { $match: { ...match, checkInAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInAt' } }, count: { $sum: 1 } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInAt', timezone: tz } }, count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ]),
     branchStats(match, now),
     Member.aggregate([
       { $match: { ...memberMatch, createdAt: { $gte: monthWindowStart } } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } }, count: { $sum: 1 } } },
+      { $group: { _id: monthOf('$createdAt', tz), count: { $sum: 1 } } },
     ]),
     MemberPayment.aggregate([
       { $match: { ...match, status: 'paid', paidAt: { $gte: monthWindowStart } } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$paidAt' } }, amount: { $sum: '$amount' } } },
+      { $group: { _id: monthOf('$paidAt', tz), amount: { $sum: '$amount' } } },
     ]),
     Member.countDocuments({ ...lapseTrackMatch, membershipEnd: { $lt: now } }),
     Member.countDocuments({ ...lapseTrackMatch, membershipEnd: { $gte: now, $lte: soonWindow } }),
     Member.find({ ...lapseTrackMatch, membershipEnd: { $lt: now } }).select(memberListFields).sort({ membershipEnd: -1 }).limit(20).lean(),
     Member.find({ ...lapseTrackMatch, membershipEnd: { $gte: now, $lte: soonWindow } }).select(memberListFields).sort({ membershipEnd: 1 }).limit(20).lean(),
-    classInsights(match, months),
-    plansTrending(match, months, now),
+    classInsights(match, months, tz),
+    plansTrending(match, months, now, tz),
   ]);
 
   const membersByMonth = months.map((m) => ({
@@ -257,7 +247,8 @@ const tenantSummary = async (scope) => {
 
 const branchSummary = async (scope) => {
   const match = { tenantId: new mongoose.Types.ObjectId(scope.tenantId), branchId: new mongoose.Types.ObjectId(scope.branchId) };
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const tz = await zoneFor(match);
+  const todayStart = startOfDay(new Date(), tz);
 
   // Same live-from-date definition as tenantSummary — see comment there.
   const now = new Date();
@@ -275,13 +266,13 @@ const branchSummary = async (scope) => {
     Member.countDocuments({ ...lapseTrackMatch, membershipEnd: { $gte: now, $lte: soonWindow } }),
     Equipment.countDocuments({ ...match, nextServiceDue: { $lte: new Date() } }),
     MemberPayment.aggregate([
-      { $match: { ...match, status: 'paid', paidAt: { $gte: startOfMonth() } } },
+      { $match: { ...match, status: 'paid', paidAt: { $gte: startOfMonth(tz) } } },
       { $group: { _id: null, revenue: { $sum: '$amount' } } },
     ]),
     Member.countDocuments({ ...lapseTrackMatch, membershipEnd: { $lt: now } }),
     Member.find({ ...lapseTrackMatch, membershipEnd: { $lt: now } }).select(memberListFields).sort({ membershipEnd: -1 }).limit(20).lean(),
     Member.find({ ...lapseTrackMatch, membershipEnd: { $gte: now, $lte: soonWindow } }).select(memberListFields).sort({ membershipEnd: 1 }).limit(20).lean(),
-    classInsights(match, lastNMonths(6)),
+    classInsights(match, lastNMonths(6, tz), tz),
   ]);
 
   return {

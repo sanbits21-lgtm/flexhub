@@ -4,6 +4,8 @@ const Attendance = require('../models/Attendance');
 const { deriveMembershipStatus } = require('../utils/membershipStatus');
 const { logAudit } = require('../utils/audit');
 const { pageParams } = require('../utils/paginate');
+const { withMemberLock } = require('../utils/memberLock');
+const { DEFAULT_TZ } = require('../utils/zonedTime');
 
 // Builds the Mongo filter for the caller's scope. For a trainer, the virtual `trainerId`
 // scope key isn't a real field on anything — it's translated into an actual member-ID
@@ -58,7 +60,7 @@ const whyNotAllowed = (member, features) => {
   if (features && features['rules:blockExpiredCheckIn'] === false) return null;
   if (!member.membershipPlanId) return 'This member has no plan yet. Add a plan first.';
   const status = deriveMembershipStatus(member);
-  if (status === 'expired') return `Membership ended on ${new Date(member.membershipEnd).toLocaleDateString('en-IN')}. Renew to check in.`;
+  if (status === 'expired') return `Membership ended on ${new Date(member.membershipEnd).toLocaleDateString('en-IN', { timeZone: DEFAULT_TZ })}. Renew to check in.`;
   if (status === 'frozen') return 'This membership is frozen.';
   if (status === 'cancelled') return 'This membership is cancelled.';
   return null;
@@ -81,16 +83,20 @@ exports.checkIn = async (req, res) => {
 
   const blocked = whyNotAllowed(member, req.features);
   if (blocked) return res.status(400).json({ message: blocked });
-  const open = await findOpenRecord(member._id);
-  if (open) return res.status(409).json({ message: `${member.name} is already checked in.`, attendanceId: open._id });
+  // One at a time for this member, or a double tap (or two desks) both see "not inside" and both record a visit.
+  return withMemberLock(member._id, async () => {
+    const open = await findOpenRecord(member._id);
+    if (open) return res.status(409).json({ message: `${member.name} is already checked in.`, attendanceId: open._id });
 
-  const record = await Attendance.create({ tenantId, branchId, memberId: member._id, method: 'manual', recordedBy: req.user._id });
-  res.status(201).json(record);
+    const record = await Attendance.create({ tenantId, branchId, memberId: member._id, method: 'manual', recordedBy: req.user._id });
+    return res.status(201).json(record);
+  });
 };
 
 // The QR flow. The member's app shows a short-lived signed pass (GET /member-app/pass); the front
 // desk scans it. Scanning someone who is inside checks them out, so one gesture does both.
 exports.scan = async (req, res) => {
+  const askedAt = new Date();
   const { token } = req.body || {};
   if (typeof token !== 'string' || token.length > 1000) return res.status(400).json({ message: 'That is not a FitzyClub pass.' });
   let decoded;
@@ -106,18 +112,25 @@ exports.scan = async (req, res) => {
   const member = await Member.findOne(filter);
   if (!member) return res.status(404).json({ message: 'This member does not belong to your gym.' });
 
-  const open = await findOpenRecord(member._id);
-  if (open) {
-    open.checkOutAt = new Date();
-    await open.save();
-    return res.json({ action: 'checked-out', member: describeMember(member), record: open });
-  }
-  const blocked = whyNotAllowed(member, req.features);
-  if (blocked) return res.status(400).json({ message: blocked, member: describeMember(member) });
+  return withMemberLock(member._id, async () => {
+    // The same scan arriving twice at once: the other copy has just done the work. Report that, rather than undoing it (a second
+    // "scan" would check a member straight back out, or straight back in).
+    const justDone = await Attendance.findOne({ memberId: member._id, updatedAt: { $gte: askedAt } }).sort({ updatedAt: -1 });
+    if (justDone) return res.json({ action: justDone.checkOutAt ? 'checked-out' : 'checked-in', member: describeMember(member), record: justDone, repeated: true });
 
-  const record = await Attendance.create({ tenantId: member.tenantId, branchId: member.branchId, memberId: member._id, method: 'qr', recordedBy: req.user._id });
-  logAudit(req, 'SCAN_CHECK_IN', { type: 'Member', id: member._id });
-  res.status(201).json({ action: 'checked-in', member: describeMember(member), record });
+    const open = await findOpenRecord(member._id);
+    if (open) {
+      open.checkOutAt = new Date();
+      await open.save();
+      return res.json({ action: 'checked-out', member: describeMember(member), record: open });
+    }
+    const blocked = whyNotAllowed(member, req.features);
+    if (blocked) return res.status(400).json({ message: blocked, member: describeMember(member) });
+
+    const record = await Attendance.create({ tenantId: member.tenantId, branchId: member.branchId, memberId: member._id, method: 'qr', recordedBy: req.user._id });
+    logAudit(req, 'SCAN_CHECK_IN', { type: 'Member', id: member._id });
+    return res.status(201).json({ action: 'checked-in', member: describeMember(member), record });
+  });
 };
 
 exports.whyNotAllowed = whyNotAllowed;

@@ -17,6 +17,7 @@ const { checkPhoto, storePhoto, removePhotoFile, sendPhoto } = require('../utils
 const { guardCurrentPassword } = require('../utils/passwordGuard');
 const jwt = require('jsonwebtoken');
 const MemberPayment = require('../models/MemberPayment');
+const { withMemberLock } = require('../utils/memberLock');
 
 // ---------- profile ----------
 
@@ -403,14 +404,14 @@ const judgePosition = async (req) => {
 };
 
 // Records the visit, if the usual membership rules allow it. `from` is when the visit began.
-const recordVisit = async (member, features, from, to = null) => {
+const recordVisit = (member, features, from, to = null) => withMemberLock(member._id, async () => {
   const open = await attendance.findOpenRecord(member._id);
   if (open) return { status: 200, body: { action: 'already-checked-in', checkInAt: open.checkInAt } };
   const blocked = attendance.whyNotAllowed(member, features);
   if (blocked) return { status: 400, body: { message: blocked, code: 'not-allowed' } };
   const record = await Attendance.create({ tenantId: member.tenantId, branchId: member.branchId, memberId: member._id, method: 'geo', checkInAt: from, checkOutAt: to });
   return { status: 201, body: { action: to ? 'checked-in-and-out' : 'checked-in', checkInAt: record.checkInAt, checkOutAt: record.checkOutAt } };
-};
+});
 const clearArrival = (member) => { member.geoCheckIn.arrivedAt = null; return member.save(); };
 const arrivalAge = (member) => (member.geoCheckIn?.arrivedAt ? Date.now() - new Date(member.geoCheckIn.arrivedAt).getTime() : null);
 

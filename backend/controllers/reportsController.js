@@ -4,6 +4,7 @@ const MembershipPlan = require('../models/MembershipPlan');
 const Attendance = require('../models/Attendance');
 const Equipment = require('../models/Equipment');
 const { statusFilter } = require('../utils/membershipStatus');
+const { DEFAULT_TZ, dayKey } = require('../utils/zonedTime');
 
 // Tenant-wide (or single-branch, when req.scope.branchId is set via ?branchId=) report
 // bundle — plan mix, 30-day attendance trend, equipment health. One call, same
@@ -24,7 +25,7 @@ exports.getSummary = async (req, res) => {
     ]),
     Attendance.aggregate([
       { $match: { ...match, checkInAt: { $gte: thirtyDaysAgo } } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInAt' } }, count: { $sum: 1 } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInAt', timezone: DEFAULT_TZ } }, count: { $sum: 1 } } },
     ]),
     Equipment.aggregate([
       { $match: match },
@@ -43,10 +44,7 @@ exports.getSummary = async (req, res) => {
     .sort((a, b) => b.activeMembers - a.activeMembers);
 
   // Zero-fill the last 30 days so the chart has no gaps on days with no check-ins.
-  const days = Array.from({ length: 30 }, (_, i) => {
-    const d = new Date(); d.setDate(d.getDate() - (29 - i));
-    return d.toISOString().slice(0, 10);
-  });
+  const days = Array.from({ length: 30 }, (_, i) => dayKey(new Date(Date.now() - (29 - i) * 24 * 60 * 60 * 1000), DEFAULT_TZ));
   const attendanceTrend = days.map((day) => ({
     date: day.slice(5),
     count: attendanceAgg.find((a) => a._id === day)?.count || 0,

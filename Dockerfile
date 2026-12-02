@@ -26,6 +26,7 @@ FROM node:20-alpine AS runtime
 RUN apk add --no-cache tini
 ENV NODE_ENV=production \
     PORT=8080 \
+    TZ=Asia/Kolkata \
     UPLOAD_DIR=/data/uploads
 WORKDIR /app/backend
 COPY --from=backend-deps /app/backend/node_modules ./node_modules

@@ -41,7 +41,7 @@ describe('one plan, several branches', () => {
     expect(res.status).toBe(201);
     expect(res.body.branchIds.map(String).sort()).toEqual(sorted(main._id, north._id));
 
-    const at = (branch) => createMember(t.adminToken, { branchId: branch._id.toString(), planId: res.body._id, name: `M ${branch.name}`, phone: `97${Math.floor(Math.random() * 1e8)}` });
+    const at = (branch) => createMember(t.adminToken, { branchId: branch._id.toString(), planId: res.body._id, name: `M ${branch.name}`, phone: `97${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}` });
     expect((await at(main)).membershipPlanId).toBe(res.body._id);
     expect((await at(north)).membershipPlanId).toBe(res.body._id);
     await expect(at(south)).rejects.toThrow(/different branch/);

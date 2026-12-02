@@ -7,6 +7,7 @@ const MemberPayment = require('../models/MemberPayment');
 const { logAudit } = require('../utils/audit');
 const q = require('../utils/query');
 const { pageParams } = require('../utils/paginate');
+const { DEFAULT_TZ, dayKey, dayStart } = require('../utils/zonedTime');
 const { planAllowedAt } = require('../utils/planBranches');
 
 // Aggregation does not cast ids the way find() does, so string ids are converted here.
@@ -51,12 +52,9 @@ exports.list = async (req, res) => {
   // filtering those out of a date range is exactly backwards for chasing them.
   if (from || to) {
     filter.createdAt = {};
-    if (from) filter.createdAt.$gte = from;
-    if (to) {
-      const end = new Date(to);
-      end.setHours(23, 59, 59, 999); // 'to' is an inclusive day, not a midnight boundary
-      filter.createdAt.$lte = end;
-    }
+    // Both are whole days on the gym's clock, and 'to' is inclusive.
+    if (from) filter.createdAt.$gte = dayStart(dayKey(new Date(from), DEFAULT_TZ), DEFAULT_TZ);
+    if (to) filter.createdAt.$lt = dayStart(dayKey(new Date(dayStart(dayKey(new Date(to), DEFAULT_TZ), DEFAULT_TZ).getTime() + 36 * 60 * 60 * 1000), DEFAULT_TZ), DEFAULT_TZ);
   }
 
   const payments = await MemberPayment.find(filter)

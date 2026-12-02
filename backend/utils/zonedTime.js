@@ -12,8 +12,10 @@ const formatterFor = (tz) => {
   return f;
 };
 
-const DEFAULT_TZ = 'Asia/Kolkata';
 const validTz = (tz) => { try { formatterFor(tz); return true; } catch { return false; } };
+// The gyms' clock. Hosts and containers usually run in UTC, where an Indian gym's "today" and "this month" start at 5:30 in the
+// morning. APP_TZ changes it for a deployment somewhere else.
+const DEFAULT_TZ = process.env.APP_TZ && validTz(process.env.APP_TZ) ? process.env.APP_TZ : 'Asia/Kolkata';
 const zoneOf = (branch) => (branch?.timezone && validTz(branch.timezone) ? branch.timezone : DEFAULT_TZ);
 
 const partsIn = (d, tz) => {
@@ -36,4 +38,27 @@ const startOfDay = (d, tz) => {
 };
 const dayKey = (d, tz) => { const p = partsIn(d, tz); return `${p.year}-${p.month}-${p.day}`; };
 
-module.exports = { DEFAULT_TZ, validTz, zoneOf, partsIn, offsetMs, startOfDay, dayKey };
+/** The instant the calendar day written "2026-11-30" begins in `tz`. */
+const dayStart = (key, tz) => startOfDay(new Date(`${key}T12:00:00Z`), tz);
+const monthKey = (d, tz) => dayKey(d, tz).slice(0, 7);
+
+/**
+ * The `n` calendar months ending with the one that holds `at`, oldest first: each with its "2026-11" key, a short label and the
+ * instants it starts and ends in `tz`.
+ */
+const monthsIn = (n, at, tz) => {
+  const [year, month] = monthKey(at, tz).split('-').map(Number);
+  const first = (back) => new Date(Date.UTC(year, month - 1 - back, 1)).toISOString().slice(0, 10);
+  return Array.from({ length: n }, (_, i) => {
+    const back = n - 1 - i;
+    const key = first(back).slice(0, 7);
+    return {
+      key,
+      label: new Date(`${first(back)}T12:00:00Z`).toLocaleString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' }),
+      start: dayStart(first(back), tz),
+      end: new Date(dayStart(first(back - 1), tz).getTime() - 1),
+    };
+  });
+};
+
+module.exports = { DEFAULT_TZ, validTz, zoneOf, partsIn, offsetMs, startOfDay, dayKey, dayStart, monthKey, monthsIn };
