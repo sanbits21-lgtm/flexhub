@@ -280,6 +280,8 @@ describe('public privacy policy', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/html/);
     expect(res.text).toContain('Delete my account');
+    // What the app collects or sends elsewhere must be named: the stores check this page against the app's permissions.
+    for (const topic of [/including when the app is closed/, /WhatsApp/, /transaction number/, /Sharing your plans/, /YouTube/]) expect(res.text).toMatch(topic);
     expect(res.text).toContain('mailto:privacy@iron.example');
     expect(res.text).toContain('Iron &lt;b&gt;Gym&lt;/b&gt;');
     expect(res.text).not.toContain('{{');

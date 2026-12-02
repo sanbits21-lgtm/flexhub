@@ -1,49 +1,66 @@
 import { Suspense, lazy, useState } from 'react';
-import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import RoleRoute from './components/RoleRoute';
 import FeatureRoute from './components/FeatureRoute';
 import Sidebar from './components/Sidebar';
 import TrialBanner from './components/TrialBanner';
 import TopBar from './components/TopBar';
-import Signup from './pages/Signup';
-// The member app is its own section; staff never download it and members never need the staff pages.
-const MemberApp = lazy(() => import('./member/MemberApp'));
-import VerifyEmail from './pages/VerifyEmail';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import PlatformSettings from './pages/platform/PlatformSettings';
-import Packages from './pages/platform/Packages';
 
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import PlatformAdmins from './pages/platform/PlatformAdmins';
-import Tenants from './pages/platform/Tenants';
-import Workspace from './pages/platform/Workspace';
-import PlatformDashboard from './pages/platform/PlatformDashboard';
-import AuditLogs from './pages/platform/AuditLogs';
-import Branches from './pages/tenant/Branches';
-import MembershipPlans from './pages/tenant/MembershipPlans';
-import TrainerReport from './pages/tenant/TrainerReport';
-import Reports from './pages/tenant/Reports';
-import PaymentSettings from './pages/tenant/PaymentSettings';
-import Branding from './pages/tenant/Branding';
-import Members from './pages/branch/Members';
-import Trainers from './pages/branch/Trainers';
-import Equipment from './pages/branch/Equipment';
-import Attendance from './pages/branch/Attendance';
-import Payments from './pages/branch/Payments';
-import MyMembers from './pages/trainer/MyMembers';
-import MemberAppQr from './pages/branch/MemberAppQr';
-import Ratings from './pages/branch/Ratings';
-import Expenses from './pages/tenant/Expenses';
-import Payroll from './pages/tenant/Payroll';
-import Announcements from './pages/branch/Announcements';
-import WhatsApp from './pages/branch/WhatsApp';
-import Billing from './pages/tenant/Billing';
-import RenewalRequests from './pages/branch/RenewalRequests';
-import ScanPass from './pages/branch/ScanPass';
-import PaymentsToConfirm from './pages/platform/PaymentsToConfirm';
+import LoadBoundary from './components/LoadBoundary';
+
+// Each page is fetched when it is first opened, so signing in does not wait for charts, spreadsheets and every other screen. Only
+// the sign-in page is part of the first download. The member app is its own section: members never need the staff pages.
+const MemberApp = lazy(() => import('./member/MemberApp'));
+const Signup = lazy(() => import('./pages/Signup'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const PlatformSettings = lazy(() => import('./pages/platform/PlatformSettings'));
+const Packages = lazy(() => import('./pages/platform/Packages'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const PlatformAdmins = lazy(() => import('./pages/platform/PlatformAdmins'));
+const Tenants = lazy(() => import('./pages/platform/Tenants'));
+const Workspace = lazy(() => import('./pages/platform/Workspace'));
+const PlatformDashboard = lazy(() => import('./pages/platform/PlatformDashboard'));
+const AuditLogs = lazy(() => import('./pages/platform/AuditLogs'));
+const Branches = lazy(() => import('./pages/tenant/Branches'));
+const MembershipPlans = lazy(() => import('./pages/tenant/MembershipPlans'));
+const TrainerReport = lazy(() => import('./pages/tenant/TrainerReport'));
+const Reports = lazy(() => import('./pages/tenant/Reports'));
+const PaymentSettings = lazy(() => import('./pages/tenant/PaymentSettings'));
+const Branding = lazy(() => import('./pages/tenant/Branding'));
+const Members = lazy(() => import('./pages/branch/Members'));
+const Trainers = lazy(() => import('./pages/branch/Trainers'));
+const Equipment = lazy(() => import('./pages/branch/Equipment'));
+const Attendance = lazy(() => import('./pages/branch/Attendance'));
+const Payments = lazy(() => import('./pages/branch/Payments'));
+const MyMembers = lazy(() => import('./pages/trainer/MyMembers'));
+const MemberAppQr = lazy(() => import('./pages/branch/MemberAppQr'));
+const Ratings = lazy(() => import('./pages/branch/Ratings'));
+const Expenses = lazy(() => import('./pages/tenant/Expenses'));
+const Payroll = lazy(() => import('./pages/tenant/Payroll'));
+const Announcements = lazy(() => import('./pages/branch/Announcements'));
+const WhatsApp = lazy(() => import('./pages/branch/WhatsApp'));
+const Billing = lazy(() => import('./pages/tenant/Billing'));
+const RenewalRequests = lazy(() => import('./pages/branch/RenewalRequests'));
+const ScanPass = lazy(() => import('./pages/branch/ScanPass'));
+const PaymentsToConfirm = lazy(() => import('./pages/platform/PaymentsToConfirm'));
+
+function PageLoading() {
+  return <div className="p-8 text-center text-sm text-gray-500 dark:text-gray-400">Loading...</div>;
+}
+
+// Waits for a page to arrive, and offers a reload if it cannot be fetched. `resetKey` clears that message on the next page.
+function PageSlot({ children }) {
+  const { pathname } = useLocation();
+  return (
+    <LoadBoundary resetKey={pathname}>
+      <Suspense fallback={<PageLoading />}>{children}</Suspense>
+    </LoadBoundary>
+  );
+}
 
 function AppLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -55,7 +72,7 @@ function AppLayout({ children }) {
       <div className="flex-1 min-w-0 flex flex-col">
         <TopBar onMenu={() => setSidebarOpen(true)} />
         <TrialBanner />
-        <main className="flex-1 min-w-0">{children}</main>
+        <main className="flex-1 min-w-0"><PageSlot>{children}</PageSlot></main>
       </div>
     </div>
   );
@@ -66,12 +83,12 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route path="/member/*" element={<Suspense fallback={<div className="p-8 text-center text-sm text-gray-500 dark:text-gray-400">Loading...</div>}><MemberApp /></Suspense>} />
+          <Route path="/member/*" element={<PageSlot><MemberApp /></PageSlot>} />
           <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/verify-email" element={<VerifyEmail />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/signup" element={<PageSlot><Signup /></PageSlot>} />
+          <Route path="/verify-email" element={<PageSlot><VerifyEmail /></PageSlot>} />
+          <Route path="/forgot-password" element={<PageSlot><ForgotPassword /></PageSlot>} />
+          <Route path="/reset-password" element={<PageSlot><ResetPassword /></PageSlot>} />
           <Route path="/packages" element={<RoleRoute allow={['super-admin', 'platform-admin']}><AppLayout><Packages /></AppLayout></RoleRoute>} />
           <Route path="/platform-settings" element={<RoleRoute allow={['super-admin']}><AppLayout><PlatformSettings /></AppLayout></RoleRoute>} />
 

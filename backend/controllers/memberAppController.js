@@ -252,6 +252,7 @@ exports.deleteAccount = async (req, res) => {
     $set: {
       name: 'Deleted member', phone: 'deleted', password: await require('bcryptjs').hash(crypto.randomBytes(32).toString('hex'), 10),
       isActive: false, membershipStatus: 'cancelled', passwordResetAt: now, bodyMetrics: [], assignedTrainerId: null,
+      geoCheckIn: { enabled: false, consentAt: null, arrivedAt: null }, whatsappOptOut: true, whatsappMarketingOptIn: false, whatsappMarketingOptInAt: null,
     },
     $unset: { email: '', photoUrl: '', dob: '', gender: '', emergencyContact: '', healthNotes: '', fitnessGoal: '', experienceLevel: '', dietPreference: '', bodyType: '' },
   });

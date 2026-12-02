@@ -64,6 +64,24 @@ afterAll(async () => { delete global.fetch; await disconnect(); });
 beforeEach(() => { calls = []; behave = null; global.fetch = fakeGraph(); });
 
 describe('the secret box', () => {
+  it('still reads a secret saved before SECRETS_KEY was added, and writes new ones with the new key', () => {
+    const before = process.env.SECRETS_KEY;
+    try {
+      delete process.env.SECRETS_KEY;
+      const old = encrypt('EAAG-saved-earlier');
+      process.env.SECRETS_KEY = 'a-key-added-later-a-key-added-later';
+      expect(decrypt(old)).toBe('EAAG-saved-earlier');
+      const fresh = encrypt('EAAG-saved-after');
+      const jwt = process.env.JWT_SECRET;
+      process.env.JWT_SECRET = 'a-different-sign-in-secret-altogether';
+      expect(decrypt(fresh)).toBe('EAAG-saved-after'); // no longer tied to the sign-in secret
+      expect(decrypt(old)).toBeNull();
+      process.env.JWT_SECRET = jwt;
+    } finally {
+      if (before === undefined) delete process.env.SECRETS_KEY; else process.env.SECRETS_KEY = before;
+    }
+  });
+
   it('keeps a secret unreadable without the key, and refuses anything tampered with', () => {
     const stored = encrypt('EAAG-my-token');
     expect(stored).not.toContain('EAAG-my-token');

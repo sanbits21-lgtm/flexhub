@@ -47,6 +47,14 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // The libraries change far less often than the app: kept apart, browsers hold on to them across releases.
+        manualChunks: { react: ['react', 'react-dom', 'react-router-dom'] },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

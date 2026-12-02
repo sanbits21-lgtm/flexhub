@@ -184,7 +184,7 @@ app.get('/privacy', (req, res, next) => {
     res.type('html').send(html
       .replace(/{{OPERATOR}}/g, escapeHtml(process.env.PRIVACY_OPERATOR_NAME || 'the gym that gave you your login'))
       .replace(/{{CONTACT}}/g, contact)
-      .replace(/{{UPDATED}}/g, '2 November 2026'));
+      .replace(/{{UPDATED}}/g, '2 December 2026'));
   });
 });
 
@@ -266,14 +266,7 @@ app.get('/sitemap.xml', (req, res) => {
 });
 
 const frontendDist = path.join(__dirname, '../frontend/dist');
-app.use(express.static(frontendDist, {
-  setHeaders: (res, filePath) => {
-    // The service worker must always be revalidated: if a stale copy is served from
-    // the HTTP cache, it keeps serving its old precached bundle and users never get
-    // the new build. Hashed assets alongside it are safe to cache normally.
-    if (path.basename(filePath) === 'sw.js') res.setHeader('Cache-Control', 'no-cache');
-  },
-}));
+app.use(require('./utils/website').websiteFiles(frontendDist));
 app.get(/^(?!\/api|\/health|\/readyz|\/privacy|\/terms|\/internal|\/landing|\/robots\.txt|\/sitemap\.xml).*/, (req, res, next) => {
   res.sendFile(path.join(frontendDist, 'index.html'), (err) => {
     if (err) next(); // dist doesn't exist (e.g. local dev) — fall through to 404

@@ -67,7 +67,7 @@ The owner sets the most messages the gym will send in 24 hours (to control what 
 ### Server settings
 | Setting | Meaning |
 |---|---|
-| `SECRETS_KEY` | Long random text used to encrypt stored access tokens. If it is not set, `JWT_SECRET` is used, so changing `JWT_SECRET` would make saved tokens unreadable (gyms would reconnect). Set it in production. |
+| `SECRETS_KEY` | Long random text used to encrypt stored access tokens. If it is not set, `JWT_SECRET` is used, so changing `JWT_SECRET` would make saved tokens unreadable (gyms would reconnect). Set it in production; adding it later is safe (tokens already saved stay readable), changing it afterwards is not. Render generates it (`render.yaml`). |
 | `WHATSAPP_DAILY_CAP` | The most any gym may send per 24 hours (each gym sets its own limit up to this). Default 1000. |
 | `WHATSAPP_AUTO` | `off` stops this server running the daily automatic sends. |
 | `WHATSAPP_GRAPH_URL` | For tests and proxies only. Default is Meta's Graph API. |

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, Suspense, lazy } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '../../context/AuthContext';
@@ -13,8 +13,8 @@ import { needsReminder, renewalMessage } from '../../utils/renewalReminder';
 import { whatsappLink } from '../../utils/welcomeCard';
 import MemberPhoto from '../../components/MemberPhoto';
 import { fmtDate } from '../../utils/receipt';
-import BulkUploadMembersModal from '../../components/BulkUploadMembersModal';
 import PaymentReceipt from '../../components/PaymentReceipt';
+import LoadBoundary from '../../components/LoadBoundary';
 import RenewMembershipModal from '../../components/RenewMembershipModal';
 import MemberPlansModal from '../../components/MemberPlansModal';
 import SendPlanModal from '../../components/SendPlanModal';
@@ -22,6 +22,9 @@ import { accountForBranch, buildUpiLink } from '../../utils/upi';
 import { addPlanMonths } from '../../utils/planDuration';
 import CustomFieldInputs from '../../components/CustomFieldInputs';
 import { formatFieldValue, payloadFromForm, toInputValue } from '../../utils/memberFields';
+
+// Bulk upload brings the spreadsheet reader with it, which is large: fetched the first time someone opens it.
+const BulkUploadMembersModal = lazy(() => import('../../components/BulkUploadMembersModal'));
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -99,6 +102,8 @@ export default function Members() {
   const requestRef = useRef(0); // only the newest response may update the list
   const [showAddModal, setShowAddModal] = useState(searchParams.get('add') === '1');
   const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkUsed, setBulkUsed] = useState(false); // once opened it stays mounted, as before
+  if (showBulkModal && !bulkUsed) setBulkUsed(true);
   const [form, setForm] = useState(getEmptyForm);
   // Add Member modal steps: 'form' -> (UPI only) 'upi' QR/confirm -> 'receipt'.
   const [addStep, setAddStep] = useState('form');
@@ -849,18 +854,24 @@ export default function Members() {
         onRenewed={load}
       />
 
-      <BulkUploadMembersModal
-        open={showBulkModal}
-        onClose={() => setShowBulkModal(false)}
-        branches={branches}
-        plans={plans}
-        onImported={load}
-        memberFields={memberFields}
-        onFieldsChanged={setMemberFields}
-        onPlanCreated={(plan) => setPlans((prev) => [...prev, plan])}
-        canCreate={isTenantAdmin}
-        fixedBranchId={isTenantAdmin ? undefined : user.branchId}
-      />
+      {bulkUsed && (
+        <LoadBoundary resetKey={showBulkModal}>
+          <Suspense fallback={null}>
+            <BulkUploadMembersModal
+              open={showBulkModal}
+              onClose={() => setShowBulkModal(false)}
+              branches={branches}
+              plans={plans}
+              onImported={load}
+              memberFields={memberFields}
+              onFieldsChanged={setMemberFields}
+              onPlanCreated={(plan) => setPlans((prev) => [...prev, plan])}
+              canCreate={isTenantAdmin}
+              fixedBranchId={isTenantAdmin ? undefined : user.branchId}
+            />
+          </Suspense>
+        </LoadBoundary>
+      )}
 
       {editingId && (
         <form onSubmit={handleUpdate} className="bg-white dark:bg-gray-800 dark:border dark:border-gray-700 p-4 rounded-2xl shadow space-y-3 border-2 border-gray-900 dark:border-gray-100">

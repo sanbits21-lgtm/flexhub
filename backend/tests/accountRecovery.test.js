@@ -181,3 +181,17 @@ describe('guessing the current password while signed in', () => {
     expect((await Member.findById(m._id)).isActive).toBe(true); // the account was not deleted
   });
 });
+
+describe('deleting a member account', () => {
+  it('also ends check-in by location and agreement to promotional messages', async () => {
+    const m = await createMember(t.managerToken, { branchId: t.branch._id.toString(), planId: t.plan._id.toString(), name: 'Leaving Member', phone: '9690000088' });
+    const access = await request(app).post(`/api/members/${m._id}/app-access`).set(auth(t.managerToken));
+    const token = (await memberLogin(access.body.memberCode, access.body.password)).body.token;
+    await Member.updateOne({ _id: m._id }, { geoCheckIn: { enabled: true, consentAt: new Date(), arrivedAt: new Date() }, whatsappMarketingOptIn: true, whatsappMarketingOptInAt: new Date() });
+    expect((await request(app).delete('/api/member-app/me').set(auth(token)).send({ password: access.body.password })).status).toBe(200);
+    const after = await Member.findById(m._id).lean();
+    expect(after.geoCheckIn).toMatchObject({ enabled: false, consentAt: null, arrivedAt: null });
+    expect(after.whatsappMarketingOptIn).toBe(false);
+    expect(after.whatsappOptOut).toBe(true);
+  });
+});

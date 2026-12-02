@@ -33,6 +33,11 @@ services:
       # Generated once by Render; the app refuses to start in production without 32+ characters.
       - key: JWT_SECRET
         generateValue: true
+      # Encrypts the WhatsApp access tokens gyms save (docs/WHATSAPP.md). Generated once; keep it. Tokens saved before it
+      # existed stay readable. Do not change it afterwards, or gyms have to reconnect WhatsApp.
+      - key: SECRETS_KEY
+        generateValue: true
+      # One server process on this plan: it has 512 MB. Add CLUSTER_WORKERS only on a bigger one (docs/CONFIGURATION.md).
       - key: MONGODB_URI
         sync: false
       # Public address of the site, e.g. https://app.yourdomain.com (used in email links). Leave it

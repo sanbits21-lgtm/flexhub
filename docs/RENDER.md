@@ -15,7 +15,7 @@ The whole product (API + staff website) is one Docker web service; the database 
 1. Push this repo to GitHub, then in Render: **New > Blueprint**, choose the repo.
 2. Fill the prompted values: `MONGODB_URI`, `SMTP_URL`, `MAIL_FROM`,
    `PRIVACY_OPERATOR_NAME`, `PRIVACY_CONTACT_EMAIL` (and `BASE_DOMAIN` if you want subdomains).
-   `JWT_SECRET` is generated for you. **`PUBLIC_URL` can stay empty on Render**: the server uses
+   `JWT_SECRET` and `SECRETS_KEY` are generated for you. **`PUBLIC_URL` can stay empty on Render**: the server uses
    the `https://<name>.onrender.com` address Render gives the service. Set it yourself once you
    add a custom domain (it always takes priority). The server refuses to start in production
    with no public address at all, so email links can never be built from a forged request.
