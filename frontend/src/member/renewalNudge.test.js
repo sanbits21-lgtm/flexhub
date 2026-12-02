@@ -7,6 +7,12 @@ const NOW = new Date(2026, 10, 27, 10, 0).getTime();
 const on = (days, hour = 12) => new Date(2026, 10, 27 + days, hour, 0).toISOString();
 const text = (end, status = 'active') => renewalNudge({ end, status }, NOW)?.text ?? null;
 
+test('offers renewing in the app when the gym takes payments there', () => {
+  const soon = new Date(NOW + 3 * 86400000);
+  assert.match(renewalNudge({ end: soon, status: 'active' }, NOW, { inApp: true }).text, /Tap to renew/);
+  assert.match(renewalNudge({ end: soon, status: 'active' }, NOW).text, /front desk/);
+});
+
 test('nothing to say while the plan has more than 7 days left', () => {
   assert.equal(text(on(8)), null);
   assert.equal(text(on(30)), null);

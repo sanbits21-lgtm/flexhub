@@ -114,7 +114,7 @@ export type Trainer = { _id: string; name: string; specialization?: string };
 
 export type WorkoutPlan = {
   title: string; summary: string; daysPerWeek: number; disclaimer: string; notes: string[];
-  days: { day: string; focus: string; exercises: { name: string; sets: number; reps: string; restSec: number; equipment: string; notes: string }[] }[];
+  days: { day: string; focus: string; exercises: { name: string; sets: number; reps: string; restSec: number; equipment: string; notes: string; videoUrl?: string }[] }[];
 };
 export type DietPlan = {
   title: string; summary: string; caloriesTarget: number; proteinG: number; disclaimer: string; tips: string[];
@@ -124,6 +124,45 @@ export type StoredPlan<T> = {
   _id?: string; source: 'ai' | 'rules' | 'staff'; content: T; createdAt: string;
   createdByName?: string; // set on plans written by a trainer or branch manager
 } | null;
+
+// Plans the member wrote or saved from a code (GET /member-app/my-plans).
+export type OwnPlan = {
+  _id: string; type: 'workout' | 'diet'; source: 'member' | 'shared'; content: WorkoutPlan & DietPlan; sharedByName: string | null;
+  share: { code: string; expiresAt: string } | null;
+};
+export type SharedPreview = { type: 'workout' | 'diet'; content: WorkoutPlan & DietPlan; sharedByName: string; mine: boolean };
+
+// GET /member-app/busy
+export type BusyLevel = 'quiet' | 'moderate' | 'busy';
+export type BusyTimes = {
+  branchName: string; weeks: number; today: number; hour: number; enoughData: boolean; quietest: number[];
+  now: { level: BusyLevel | null; genderSplit: { femalePct: number; malePct: number } | null };
+  days: { weekday: number; hours: { hour: number; level: number; label: BusyLevel }[] }[];
+};
+
+// GET /member-app/renewal, and the staff list at /renewal-requests
+export type RenewalStatus = 'awaiting_confirmation' | 'confirmed' | 'rejected' | 'cancelled';
+export type RenewalOptions = {
+  membership: { end: string | null; status: string; planId: string | null };
+  account: { upiId: string; payeeName: string } | null;
+  plans: { _id: string; name: string; price: number; current: boolean; newEnd: string; upiLink: string | null }[];
+  request: { _id: string; planName: string; amount: number; utr: string; status: RenewalStatus; reason: string; createdAt: string } | null;
+};
+export type RenewalRow = {
+  _id: string; status: RenewalStatus; planName: string; amount: number; utr: string; upiId: string; createdAt: string; decidedByName: string; reason: string;
+  member: { _id: string; name: string; memberCode: string; phone?: string; membershipEnd: string | null } | null;
+};
+
+// Sending one plan to many members
+export type BodyType = 'lean' | 'athletic' | 'heavy';
+export type PlanAudience = { maxRecipients: number; members: { _id: string; name: string; memberCode: string; bodyType?: BodyType }[] };
+
+// GET /dashboard/revenue
+export type Revenue = {
+  view: 'day' | 'week' | 'month'; date: string; today: string; from: string; to: string; total: number; count: number; changePct: number | null;
+  days: { date: string; amount: number; count: number; future: boolean }[];
+  payments?: { _id: string; amount: number; method: string; paidAt: string; member: { name: string } | null }[];
+};
 
 // ---------- schedule ----------
 
@@ -228,7 +267,7 @@ export type Overview = {
   attendance: { today: { hour: number; count: number }[]; week: { date: string; count: number }[]; month: { date: string; count: number }[]; peak: { hour: number; count: number } | null };
   classes: { id: string; name: string; startAt: string; endAt: string; room: string; trainer: string; booked: number; capacity: number | null; status: 'in-progress' | 'upcoming' | 'completed' | 'cancelled' }[];
   feed: { id: string; memberId: string; name: string; hasPhoto: boolean; checkInAt: string; checkOutAt: string | null; method: string; badge: 'member' | 'expiring' | 'expired' | 'frozen' }[];
-  alerts: { expiredThisMonth: number; renewalsDue: number; pendingOverdue: number; pendingOverdueAmount: number; maintenanceDue: number };
+  alerts: { expiredThisMonth: number; renewalsDue: number; pendingOverdue: number; pendingOverdueAmount: number; maintenanceDue: number; renewalsToConfirm?: number };
   performance: { branchId: string; name: string; engagementPct: number; deltaPct: number; activeMembers: number }[];
   trainers: { id: string; name: string; specialization: string; sessionsToday: number; status: 'available' | 'in-session' | null; busyUntil: string | null; nextAt: string | null }[];
 };

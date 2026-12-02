@@ -9,8 +9,12 @@ const memberPlanSchema = new mongoose.Schema({
   memberId: { type: mongoose.Schema.Types.ObjectId, ref: 'Member', required: true },
   type: { type: String, enum: ['workout', 'diet'], required: true },
   // 'ai' = written by a model, 'rules' = built-in generator (no key, flag off, or AI failed),
-  // 'staff' = written or edited by a trainer / branch manager for this member.
-  source: { type: String, enum: ['ai', 'rules', 'staff'], required: true },
+  // 'staff' = written or edited by a trainer / branch manager for this member,
+  // 'member' = written by the member, 'shared' = saved from another member's share code.
+  source: { type: String, enum: ['ai', 'rules', 'staff', 'member', 'shared'], required: true },
+  // Only for 'shared': who it came from (first name) and which share, so saving a code twice does not make two copies.
+  sharedByName: { type: String, trim: true },
+  sharedFromShareId: { type: mongoose.Schema.Types.ObjectId },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   createdByName: { type: String, trim: true },
   // A staff plan can be withdrawn (hidden from the member) without losing the record.

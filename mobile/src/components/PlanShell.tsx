@@ -6,6 +6,8 @@ import { api, type StoredPlan } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import { useLoad } from '../lib/hooks';
 import { colors } from '../lib/theme';
+import { useAuth } from '../lib/auth';
+import { MyPlans } from './MyPlans';
 
 type Plans = {
   workout: StoredPlan<unknown>; diet: StoredPlan<unknown>;
@@ -26,6 +28,7 @@ export function PlanShell<T extends Base>({ type, title, noun, extra, render }: 
   const { data, loading, error, reload, setData } = useLoad(() => api.get<Plans>('/member-app/plans'));
   const [busy, setBusy] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
+  const { can } = useAuth();
 
   if (loading) return <Loading />;
   const stored = (data?.[type] ?? null) as StoredPlan<T>;
@@ -80,6 +83,8 @@ export function PlanShell<T extends Base>({ type, title, noun, extra, render }: 
       {stored
         ? view(stored, <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Pill label={stored.source === 'ai' ? 'Written by AI' : 'Built-in plan'} tone="info" /><Muted>{fmtDate(stored.createdAt)}</Muted></View>)
         : !busy && !assigned && <Card><EmptyState icon="sparkles-outline" title={`No ${noun} yet`} text="Tap the button above to make one." /></Card>}
+
+      {can('features:planSharing') && <MyPlans type={type} />}
     </Screen>
   );
 }

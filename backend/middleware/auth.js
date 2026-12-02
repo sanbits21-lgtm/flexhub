@@ -45,7 +45,7 @@ const protect = async (req, res, next) => {
     req.sid = decoded.sid; // which login this is, so "everyone else" can be signed out without ending it
 
     if (decoded.actorType === 'member') {
-      req.member = await Member.findById(decoded.id).select('-password -customFields');
+      req.member = await Member.findById(decoded.id).select('-password -customFields -bodyType');
       if (!req.member || !req.member.isActive || isRevoked(decoded, req.member)) {
         return res.status(401).json({ message: 'Invalid session' });
       }

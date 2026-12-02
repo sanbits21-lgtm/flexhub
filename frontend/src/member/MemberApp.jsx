@@ -14,6 +14,8 @@ import Payments from './pages/Payments';
 import Profile from './pages/Profile';
 import Progress from './pages/Progress';
 import Notices from './pages/Notices';
+import Busy from './pages/Busy';
+import Renew from './pages/Renew';
 
 // The installable member app. It is a section of the same site (so one deployment, one login
 // server) with its own manifest: opened from here, the browser offers to install THIS app,
@@ -50,6 +52,8 @@ export default function MemberApp() {
           <Route path="progress" element={<Progress />} />
           <Route path="notices" element={<Notices />} />
           <Route path="payments" element={<Payments />} />
+          <Route path="busy" element={<Busy />} />
+          <Route path="renew" element={<Renew />} />
           <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="*" element={<Navigate to="/member" replace />} />

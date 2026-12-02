@@ -32,6 +32,8 @@ const memberSchema = new mongoose.Schema({
   // Values for the gym's own extra fields, keyed by Tenant.memberFields[].key. Staff-facing only:
   // never returned to the member app (see middleware/auth.js).
   customFields: { type: mongoose.Schema.Types.Mixed, default: undefined },
+  // The trainer's own grouping, used to pick who receives a plan. Staff only: never sent to the member app.
+  bodyType: { type: String, enum: ['lean', 'athletic', 'heavy'] },
   healthNotes: { type: String, trim: true, maxlength: 500 },
   fitnessGoal: { type: String, enum: ['lose_fat', 'build_muscle', 'stay_fit', 'improve_endurance'] },
   experienceLevel: { type: String, enum: ['beginner', 'intermediate', 'advanced'] },

@@ -371,6 +371,12 @@ const schemas = {
     image: z.string().max(7_000_000).optional(),
   }).passthrough(),
 
+  // A member's UPI payment for their next period. The amount is never taken from the client.
+  renewalSubmit: z.object({
+    membershipPlanId: objectId,
+    utr: z.string().trim().regex(/^\d{12}$/, 'must be the 12-digit transaction number from your payment app (UTR / reference number)'),
+  }),
+
   billingApprove: z.object({
     received: z.coerce.number().positive('must be the amount that reached the bank').max(MAX_MONEY),
   }).passthrough(),

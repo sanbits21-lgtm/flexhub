@@ -19,6 +19,8 @@ export default function TabsLayout() {
   const manager = isManagerRole(role);
   const show = (visible: boolean) => ({ href: visible ? undefined : null });
   const member = role === 'member';
+  // A tab that is only a screen must take no room either: an empty button still gets a share of the bar and squeezes the real ones.
+  const hidden = { tabBarItemStyle: { display: 'none' as const } };
   const trainer = role === 'trainer';
   return (
     <Tabs
@@ -43,12 +45,16 @@ export default function TabsLayout() {
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person'), ...show(member) }} />
 
       {/* member screens reached from Home (feature-flagged), not from the tab bar */}
-      {/* Hidden by removing the tab BUTTON, not with href:null: a screen hidden with href:null
+      {/* Hidden by not drawing the tab, not with href:null: a screen hidden with href:null
           cannot be navigated to at all, so these would bounce straight back to Home. */}
-      <Tabs.Screen name="pass" options={{ title: 'My pass', tabBarButton: () => null }} />
-      <Tabs.Screen name="receipts" options={{ title: 'Payments', tabBarButton: () => null }} />
-      <Tabs.Screen name="progress" options={{ title: 'Progress', tabBarButton: () => null }} />
-      <Tabs.Screen name="notices" options={{ title: 'Notices', tabBarButton: () => null }} />
+      <Tabs.Screen name="pass" options={{ title: 'My pass', ...hidden }} />
+      <Tabs.Screen name="receipts" options={{ title: 'Payments', ...hidden }} />
+      <Tabs.Screen name="progress" options={{ title: 'Progress', ...hidden }} />
+      <Tabs.Screen name="notices" options={{ title: 'Notices', ...hidden }} />
+      <Tabs.Screen name="busy" options={{ title: 'Busy times', ...hidden }} />
+      <Tabs.Screen name="renew" options={{ title: 'Renew', ...hidden }} />
+      {/* staff: reached from the members lists */}
+      <Tabs.Screen name="send-plan" options={{ title: 'Send a plan', ...hidden }} />
 
       {/* trainer */}
       <Tabs.Screen name="clients" options={{ title: 'Members', tabBarIcon: icon('people'), ...show(trainer) }} />

@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
-  AlertTriangle, ArrowRight, BarChart3, Bell, CalendarCheck, Clock, CreditCard, Dumbbell, Megaphone, MessageCircle, QrCode, RefreshCw, UserPlus, Users, Wrench,
-} from 'lucide-react';
+  AlertTriangle, ArrowRight, BarChart3, Bell, CalendarCheck, Clock, CreditCard, Dumbbell, Megaphone, MessageCircle, QrCode, RefreshCw, UserPlus, Users, Wrench, IndianRupee } from 'lucide-react';
 import { dashboardAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useFeature } from '../../hooks/useFeature';
@@ -163,6 +162,7 @@ function LiveFeed({ feed, isToday, enabled }) {
 
 function Alerts({ alerts, modules }) {
   const rows = [
+    { n: alerts.renewalsToConfirm, tone: 'indigo', icon: IndianRupee, text: (n) => `${n} renewal payment${n === 1 ? '' : 's'} to confirm`, sub: 'Paid from the member app', to: '/renewals', action: 'Check' },
     { n: alerts.expiredThisMonth, tone: 'red', icon: AlertTriangle, text: (n) => `${n} membership${n === 1 ? '' : 's'} expired`, sub: 'This month', to: '/members?status=expired', action: 'Take action' },
     { n: alerts.renewalsDue, tone: 'amber', icon: Clock, text: (n) => `${n} renewal${n === 1 ? '' : 's'} due`, sub: 'Next 7 days', to: '/members?expiring=7', action: 'Review' },
     { n: alerts.pendingOverdue, tone: 'indigo', icon: CreditCard, text: (n) => `${n} pending payment${n === 1 ? '' : 's'} overdue`, sub: alerts.pendingOverdueAmount ? inr(alerts.pendingOverdueAmount) : 'Overdue', to: '/payments', action: 'Collect' },

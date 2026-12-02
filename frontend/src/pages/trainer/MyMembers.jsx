@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { membersAPI } from '../../services/api';
 import DataTable from '../../components/DataTable';
 import MemberPlansModal from '../../components/MemberPlansModal';
+import SendPlanModal from '../../components/SendPlanModal';
 
 export default function MyMembers() {
   const [members, setMembers] = useState([]);
   const [plansMember, setPlansMember] = useState(null);
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     membersAPI.list({}).then((res) => setMembers(res.data.members));
@@ -13,7 +15,10 @@ export default function MyMembers() {
 
   return (
     <div className="p-6 space-y-6">
-      <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">My Members</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">My Members</h1>
+        <button type="button" onClick={() => setSending(true)} className="rounded-xl bg-accent-strong px-4 py-2 text-sm font-medium text-white dark:bg-accent dark:text-accent-ink">Send a plan to several members</button>
+      </div>
       <DataTable tableId="trainer.myMembers"
         columns={[
           { key: 'memberCode', label: 'Code' },
@@ -30,6 +35,7 @@ export default function MyMembers() {
         rows={members}
       />
       <MemberPlansModal open={!!plansMember} member={plansMember} onClose={() => setPlansMember(null)} />
+      <SendPlanModal open={sending} onClose={() => setSending(false)} />
     </div>
   );
 }

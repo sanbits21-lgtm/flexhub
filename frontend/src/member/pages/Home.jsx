@@ -6,6 +6,7 @@ import Avatar from '../Avatar';
 import { Banner, Card, Hero, Icon, ICONS, LoadState, Loading, Muted, Pill, Row, Screen, Section, Stat } from '../ui';
 import { cap, dayKey, dayLabel, daysUntil, fmtDate, fmtRange } from '../format';
 import { renewalNudge } from '../renewalNudge';
+import { LEVEL } from '../busy';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -14,21 +15,25 @@ const greeting = () => {
 
 export default function Home() {
   const { can } = useMemberAuth();
+  const showBusy = can('features:peakHours') && can('pages:attendance');
+  const canRenew = can('features:memberRenewal') && can('features:upiPayments');
   const { data, error, stale, loading, reload } = useLoad('home', async () => {
-    const [profile, summary, sessions, notices] = await Promise.all([
+    const [profile, summary, sessions, notices, busy] = await Promise.all([
       memberApi.get('/member-app/me').then((r) => r.data),
       memberApi.get('/dashboard/summary').then((r) => r.data),
       memberApi.get('/member-app/sessions').then((r) => r.data).catch(() => null),
       memberApi.get('/member-app/notices').then((r) => r.data).catch(() => null),
+      showBusy ? memberApi.get('/member-app/busy').then((r) => r.data).catch(() => null) : null,
     ]);
-    return { profile, summary, sessions, notices };
+    return { profile, summary, sessions, notices, busy };
   });
 
   if (loading) return <Loading />;
-  const { profile, summary, sessions, notices } = data || {};
+  const { profile, summary, sessions, notices, busy } = data || {};
+  const level = busy?.now?.level;
   const left = daysUntil(summary?.membershipEnd);
   const expired = summary?.membershipStatus === 'expired' || (left !== null && left < 0);
-  const nudge = summary ? renewalNudge({ end: summary.membershipEnd, status: summary.membershipStatus }) : null;
+  const nudge = summary ? renewalNudge({ end: summary.membershipEnd, status: summary.membershipStatus }, Date.now(), { inApp: canRenew }) : null;
   const incomplete = profile && (!profile.fitnessGoal || !profile.weightKg || !profile.heightCm);
 
   const now = Date.now();
@@ -59,7 +64,9 @@ export default function Home() {
         <Stat label="Status" value={cap(expired ? 'expired' : summary?.membershipStatus ?? '-')} tone={expired ? 'danger' : 'success'} hint={profile?.memberCode} />
       </div>
 
-      {nudge && <Banner tone="warn">{nudge.text}</Banner>}
+      {nudge && (canRenew
+        ? <Link to="/member/renew" className="block"><Banner tone="warn">{nudge.text}</Banner></Link>
+        : <Banner tone="warn">{nudge.text}</Banner>)}
 
       {notices?.items?.length > 0 && (
         <Link to="/member/notices" className="block">
@@ -84,6 +91,10 @@ export default function Home() {
 
       <Section title="Quick actions" />
       <Card className="py-1">
+        {showBusy && (
+          <Row to="/member/busy" icon={<Icon d={ICONS.chart} />} title="Busy times" subtitle={level && !stale ? `Right now: ${LEVEL[level].text.toLowerCase()}` : 'See when the gym is quieter'} />
+        )}
+        {canRenew && <Row to="/member/renew" icon={<Icon d={ICONS.receipt} />} title="Renew membership" subtitle="Pay by UPI from your phone" />}
         {(can('features:qrCheckIn') || can('features:geoCheckIn')) && (
           <Row to="/member/pass" icon={<Icon d={ICONS.qr} />} title={can('features:qrCheckIn') ? 'My pass' : 'Check in'} subtitle={can('features:geoCheckIn') ? 'Show your pass, or tap when you arrive' : 'Show this at the front desk'} />
         )}

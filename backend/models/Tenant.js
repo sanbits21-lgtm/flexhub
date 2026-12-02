@@ -77,6 +77,8 @@ const tenantSchema = new mongoose.Schema({
   // unaffected until a platform-admin explicitly overrides something. Resolved via
   // backend/utils/features.js resolveFeatures(), never read directly.
   features: { type: Map, of: Boolean, default: {} },
+  // The owner's choice to show members the rough split between men and women inside (only ever when the gym is busy).
+  showGenderSplit: { type: Boolean, default: false },
   isActive: { type: Boolean, default: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });

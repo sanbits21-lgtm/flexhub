@@ -13,6 +13,8 @@ const Attendance = require('../models/Attendance');
 const Rating = require('../models/Rating');
 const MemberPayment = require('../models/MemberPayment');
 const MemberPlan = require('../models/MemberPlan');
+const PlanShare = require('../models/PlanShare');
+const RenewalRequest = require('../models/RenewalRequest');
 const Equipment = require('../models/Equipment');
 const ClassType = require('../models/ClassType');
 const Expense = require('../models/Expense');
@@ -81,7 +83,7 @@ const workout = () => ({
 
 const buildGym = async (label) => {
   const t = await seedTenant(label);
-  const features = Object.fromEntries(['features:ratings', 'features:qrCheckIn', 'features:personalTraining', 'features:memberPayments', 'features:bulkUpload', 'features:upiPayments', 'pages:classes', 'pages:equipment', 'pages:attendance', 'pages:reports', 'pages:paymentSettings', 'pages:trainerReport', 'features:branding', 'pages:expenses', 'features:announcements'].map((k) => [`features.${k}`, true]));
+  const features = Object.fromEntries(['features:ratings', 'features:qrCheckIn', 'features:personalTraining', 'features:memberPayments', 'features:bulkUpload', 'features:upiPayments', 'pages:classes', 'pages:equipment', 'pages:attendance', 'pages:reports', 'pages:paymentSettings', 'pages:trainerReport', 'features:branding', 'pages:expenses', 'features:announcements', 'features:peakHours', 'features:planSharing', 'features:memberRenewal'].map((k) => [`features.${k}`, true]));
   await Tenant.updateOne({ _id: t.tenant._id }, { maxBranches: 5, maxMembers: 200, $set: features });
   await MembershipPlan.updateOne({ _id: t.plan._id }, { name: `${label}-plan` });
   const north = await Branch.create({ tenantId: t.tenant._id, name: `${label} North` });
@@ -107,6 +109,9 @@ const buildGym = async (label) => {
   const attendance = await Attendance.create({ tenantId: t.tenant._id, branchId: t.branch._id, memberId: member._id });
   await Rating.create({ tenantId: t.tenant._id, branchId: t.branch._id, memberId: member._id, targetType: 'gym', stars: 5, comment: `${label} comment` });
   const staffPlan = (await request(app).post(`/api/members/${member._id}/plans`).set(auth(t.managerToken)).send({ type: 'workout', content: workout() })).body;
+  const ownPlan = (await request(app).post('/api/member-app/my-plans').set(auth(memberToken)).send({ type: 'workout', content: workout() })).body;
+  const shared = (await request(app).post(`/api/member-app/my-plans/${ownPlan._id}/share`).set(auth(memberToken))).body;
+  const renewal = await RenewalRequest.create({ tenantId: t.tenant._id, branchId: t.branch._id, memberId: member._id, membershipPlanId: t.plan._id, planName: `${label}-plan`, amount: 1000, upiId: `${label}@bank`, utr: String(Math.floor(1e11 + Math.random() * 9e11)) });
   const progress = await request(app).post('/api/member-app/progress').set(auth(memberToken)).send({ weightKg: 80 });
   const entryId = progress.body.metrics[0]._id;
   // The books and the notices: B's own, named after B so any appearance in A's responses is caught.
@@ -129,13 +134,13 @@ const buildGym = async (label) => {
       tenant: t.tenant._id.toString(), branch: t.branch._id.toString(), north: north._id.toString(), plan: t.plan._id.toString(), branchPlan: branchPlan._id.toString(),
       member: member._id, northMember: northMember._id, trainer: t.trainer._id.toString(), manager: t.manager._id.toString(), admin: t.admin._id.toString(),
       classType: classType._id, session: classSession._id.toString(), booking: booking._id.toString(), pt: ptSession._id.toString(), equipment: equipment._id,
-      payment: payment._id, attendance: attendance._id.toString(), memberPlan: staffPlan._id, entry: entryId, payee: payee._id, expense: expense._id, announcement: announcement._id, order: subscriptionOrder._id,
+      payment: payment._id, attendance: attendance._id.toString(), memberPlan: staffPlan._id, entry: entryId, payee: payee._id, expense: expense._id, announcement: announcement._id, order: subscriptionOrder._id, ownPlan: ownPlan._id, shareCode: shared.code, renewal: renewal._id.toString(),
     },
   };
 };
 
 // Everything in the database that belongs to a gym, as one comparable string.
-const MODELS = [User, Member, Branch, MembershipPlan, ClassSession, ClassType, Booking, PtSession, Attendance, Rating, MemberPayment, MemberPlan, Equipment, Expense, Payee, Announcement, AnnouncementRead, SubscriptionOrder];
+const MODELS = [User, Member, Branch, MembershipPlan, ClassSession, ClassType, Booking, PtSession, Attendance, Rating, MemberPayment, MemberPlan, Equipment, Expense, Payee, Announcement, AnnouncementRead, SubscriptionOrder, PlanShare, RenewalRequest];
 const gymState = async (tenantId) => {
   const parts = [];
   for (const Model of MODELS) {
@@ -203,6 +208,7 @@ describe('gym A cannot reach gym B through any route', () => {
       '/api/billing': ['order'], '/api/billing-admin': ['order'], '/api/announcements': ['announcement'], '/api/member-app/notices': ['announcement'],
       // WhatsApp campaigns are only reachable once a platform switch is on (off in this fixture); a campaign belonging to another gym is attacked directly in whatsappCampaigns.test.js.
       '/api/whatsapp/campaigns': ['member'], '/api/whatsapp': ['member'],
+      '/api/renewal-requests': ['renewal'], '/api/member-app/renewal': ['renewal'], '/api/member-app/my-plans': ['ownPlan', 'memberPlan'],
     };
     const kindsFor = (path) => {
       const prefix = Object.keys(BY_PREFIX).find((p) => path.startsWith(p));
@@ -215,6 +221,7 @@ describe('gym A cannot reach gym B through any route', () => {
       assignedTrainerId: B.ids.trainer, classTypeId: B.ids.classType, classSessionId: B.ids.session, attendanceId: B.ids.attendance,
       name: 'Smuggler', phone: '9000000077', email: 'smuggler@example.com', amount: 1, method: 'cash', status: 'paid', type: 'workout', stars: 3,
       startAt: new Date(Date.now() + 5 * 86400000).toISOString(), endAt: new Date(Date.now() + 5 * 86400000 + 3600000).toISOString(), upiId: 'smuggler@bank',
+      code: B.ids.shareCode, memberIds: [B.ids.member], bodyType: 'lean', utr: '123456789012', reason: 'smuggled',
     };
 
     const problems = [];

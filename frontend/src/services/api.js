@@ -145,6 +145,15 @@ export const memberPlansAPI = {
   draft: (memberId, data) => api.post(`/members/${memberId}/plans/draft`, data),
   create: (memberId, data) => api.post(`/members/${memberId}/plans`, data),
   withdraw: (memberId, planId) => api.delete(`/members/${memberId}/plans/${planId}`),
+  setBodyType: (memberId, bodyType) => api.put(`/members/${memberId}/body-type`, { bodyType }),
+  audience: (params) => api.get('/members/plan-audience', { params }),
+  sendToMany: (data) => api.post('/members/plans/bulk', data),
+};
+
+export const renewalsAPI = {
+  list: (params) => api.get('/renewal-requests', { params }),
+  confirm: (id) => api.post(`/renewal-requests/${id}/confirm`, {}),
+  reject: (id, reason) => api.post(`/renewal-requests/${id}/reject`, { reason }),
 };
 
 export const equipmentAPI = {
@@ -230,6 +239,8 @@ export const dashboardAPI = {
   summary: (branchId) => api.get('/dashboard/summary', { params: branchId ? { branchId } : {} }),
   // Every number on the branch dashboard in one call. `date` (YYYY-MM-DD) shows another day; `branchId` narrows the owner's view.
   overview: (params) => api.get('/dashboard/overview', { params }),
+  // Money collected, day by day: `view` day | week | month, `date` any day inside it, `branchId` to narrow the owner's view.
+  revenue: (params) => api.get('/dashboard/revenue', { params }),
   // Just the numbers per branch (owner).
   branches: () => api.get('/dashboard/branches'),
   // Just the two counts the top bar's bell shows.
@@ -282,6 +293,7 @@ export const ratingsAPI = {
 
 export const tenantSettingsAPI = {
   get: () => api.get('/tenant-settings'),
+  setGenderSplit: (enabled) => api.put('/tenant-settings/gender-split', { enabled }),
   memberAppLink: () => api.get('/tenant-settings/member-app-link'),
   setMemberAppLink: (url) => api.put('/tenant-settings/member-app-link', { url }),
   paymentAccounts: () => api.get('/tenant-settings/payment-accounts'),

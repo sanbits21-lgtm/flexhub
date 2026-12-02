@@ -3,11 +3,12 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { BarChart, Button, Card, ErrorText, Hero, HomeSkeleton, Initials, LoadError, Muted, Pill, Row, Screen, Section, colors } from '../components/ui';
+import { BarChart, Button, Card, ErrorText, HomeSkeleton, Initials, LoadError, Muted, Pill, Row, Screen, Section, colors } from '../components/ui';
 import { Sparkline, TrendArea } from '../components/OverviewCharts';
 import { api, type ManagerSummary, type Overview } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { BranchBar } from '../components/BranchBar';
+import { RevenueOverview } from '../components/RevenueOverview';
 import { useBranch } from '../lib/branch';
 import { rupees } from '../lib/format';
 import { useLoad } from '../lib/hooks';
@@ -100,6 +101,7 @@ export default function ManagerHome() {
   const k = o.kpis;
   const total = trend.reduce((n, p) => n + p.value, 0);
   const alerts = [
+    { n: o.alerts.renewalsToConfirm ?? 0, icon: 'checkmark-done' as Icon, tone: colors.success, text: `${o.alerts.renewalsToConfirm} renewal payment${o.alerts.renewalsToConfirm === 1 ? '' : 's'} to confirm`, sub: 'Paid from the member app', go: () => router.push('/m/renewals'), action: 'Check' },
     { n: o.alerts.expiredThisMonth, icon: 'alert-circle' as Icon, tone: colors.danger, text: `${o.alerts.expiredThisMonth} membership${o.alerts.expiredThisMonth === 1 ? '' : 's'} expired`, sub: 'This month', go: () => router.push({ pathname: '/people', params: { filter: 'expired' } }), action: 'Take action' },
     { n: o.alerts.renewalsDue, icon: 'time' as Icon, tone: colors.warn, text: `${o.alerts.renewalsDue} renewal${o.alerts.renewalsDue === 1 ? '' : 's'} due`, sub: 'Next 7 days', go: () => router.push({ pathname: '/people', params: { filter: 'expiring' } }), action: 'Review' },
     { n: o.alerts.pendingOverdue, icon: 'card' as Icon, tone: colors.violet, text: `${o.alerts.pendingOverdue} pending payment${o.alerts.pendingOverdue === 1 ? '' : 's'} overdue`, sub: o.alerts.pendingOverdueAmount ? rupees(o.alerts.pendingOverdueAmount) : 'Overdue', go: () => router.push('/money'), action: 'Collect' },
@@ -257,8 +259,8 @@ export default function ManagerHome() {
       {s?.collectionsByMonth && (
         <>
           <Section title="Business analytics" />
-          <Hero label="Collected this month" value={rupees(s.revenueThisMonth)} caption={s.activeMembers !== undefined ? `${s.activeMembers} active members` : undefined} />
-          <Card><BarChart data={s.collectionsByMonth.map((c) => ({ label: c.month, value: c.amount }))} format={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} /></Card>
+          <RevenueOverview scoped={scoped} branchId={branchId} />
+          <Card><Muted>Last six months</Muted><BarChart data={s.collectionsByMonth.map((c) => ({ label: c.month, value: c.amount }))} format={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} /></Card>
         </>
       )}
       {s?.membersByMonth && (

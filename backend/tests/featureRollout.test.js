@@ -49,6 +49,9 @@ const PINNED_DEFAULTS = {
   'features:whatsappBulk': false,
   'features:ratings': false,
   'features:memberPayments': false,
+  'features:peakHours': false,
+  'features:planSharing': false,
+  'features:memberRenewal': false,
   'rules:blockExpiredCheckIn': true,
   'fields:memberPersonalDetails': true,
 };
@@ -90,7 +93,7 @@ describe('the registry', () => {
 
   it('keeps every brand-new capability OFF until a platform admin turns it on for a gym', () => {
     // These changed what members or staff see when they were added. A new one must start false.
-    for (const key of ['features:qrCheckIn', 'features:geoCheckIn', 'features:whatsappReminders', 'features:whatsappBulk', 'features:ratings', 'features:customSubdomain']) {
+    for (const key of ['features:qrCheckIn', 'features:geoCheckIn', 'features:whatsappReminders', 'features:whatsappBulk', 'features:ratings', 'features:customSubdomain', 'features:peakHours', 'features:planSharing', 'features:memberRenewal']) {
       expect(FEATURE_REGISTRY[key].default).toBe(false);
     }
   });
@@ -173,6 +176,15 @@ const PROBES = [
   { gates: ['features:whatsappBulk'], as: 'manager', method: 'get', url: '/api/whatsapp/campaigns' },
   { gates: ['features:whatsappBulk'], as: 'member', method: 'put', url: '/api/member-app/me/whatsapp' },
   { gates: ['features:memberPayments'], as: 'member', method: 'get', url: '/api/member-app/payments' },
+  { gates: ['features:peakHours', 'pages:attendance'], as: 'member', method: 'get', url: '/api/member-app/busy' },
+  { gates: ['features:peakHours'], as: 'admin', method: 'put', url: '/api/tenant-settings/gender-split' },
+  { gates: ['features:planSharing'], as: 'member', method: 'get', url: '/api/member-app/my-plans' },
+  { gates: ['features:planSharing'], as: 'member', method: 'post', url: '/api/member-app/my-plans' },
+  { gates: ['features:planSharing'], as: 'member', method: 'post', url: '/api/member-app/shared-plans/preview' },
+  { gates: ['features:planSharing'], as: 'member', method: 'post', url: '/api/member-app/shared-plans/save' },
+  { gates: ['features:memberRenewal', 'features:upiPayments'], as: 'member', method: 'get', url: '/api/member-app/renewal' },
+  { gates: ['features:memberRenewal', 'features:upiPayments'], as: 'member', method: 'post', url: '/api/member-app/renewal' },
+  { gates: ['features:upiPayments'], as: 'admin', method: 'post', url: `/api/renewal-requests/${ZERO_ID}/confirm` },
 ];
 
 // Routes that are NOT behind any flag: the heart of the product. They must keep working whatever is switched.

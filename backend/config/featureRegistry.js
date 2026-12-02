@@ -141,6 +141,24 @@ const FEATURE_REGISTRY = {
     category: 'feature',
     default: false,
   },
+  'features:peakHours': {
+    label: 'Busy times in the member app',
+    description: 'Members see how busy each hour usually is at their branch and how busy it is now, from check-ins. Never a head count. Needs attendance on. The split between men and women is a separate choice the gym owner makes.',
+    category: 'feature',
+    default: false,
+  },
+  'features:planSharing': {
+    label: 'Members write and share plans',
+    description: 'Members can write their own workout and diet plans, and give another member of the same gym a code to save a copy.',
+    category: 'feature',
+    default: false,
+  },
+  'features:memberRenewal': {
+    label: 'Renew from the member app',
+    description: "Members pay the gym's UPI ID and send the transaction number; staff confirm it and the membership extends. Needs UPI payment collection on and a UPI ID saved.",
+    category: 'feature',
+    default: false,
+  },
   'rules:blockExpiredCheckIn': {
     label: 'Block check-in for expired memberships',
     description: 'On: members with an expired, frozen, cancelled or missing plan cannot be checked in. Off: for gyms that allow a grace period, any active member can check in. Deactivated members are always blocked.',

@@ -3,7 +3,7 @@ const router = express.Router();
 const { protect, requireRole, scopeContext } = require('../middleware/auth');
 const { attachFeatures, requireFeature } = require('../middleware/features');
 const { validate, schemas } = require('../middleware/validate');
-const { getMine, getMemberAppLink, setMemberAppLink, getPaymentAccounts, updateBranchAccount, updateMine, getBranding, updateBranding, uploadLogo, removeLogo, getMemberFields, createMemberField } = require('../controllers/tenantSettingsController');
+const { getMine, getMemberAppLink, setMemberAppLink, getPaymentAccounts, updateBranchAccount, updateMine, setGenderSplit, getBranding, updateBranding, uploadLogo, removeLogo, getMemberFields, createMemberField } = require('../controllers/tenantSettingsController');
 
 router.use(protect, scopeContext, attachFeatures, requireRole('tenant-admin', 'branch-manager'));
 // GET is intentionally NOT gated by pages.paymentSettings: it's also how the Add
@@ -13,6 +13,7 @@ router.use(protect, scopeContext, attachFeatures, requireRole('tenant-admin', 'b
 router.get('/', getMine);
 router.get('/member-app-link', getMemberAppLink);
 router.put('/member-app-link', requireRole('tenant-admin'), setMemberAppLink);
+router.put('/gender-split', requireRole('tenant-admin'), requireFeature('features:peakHours'), setGenderSplit);
 // Per-branch UPI accounts (owner only; editing is behind the Payment Settings page flag).
 router.get('/payment-accounts', requireRole('tenant-admin'), getPaymentAccounts);
 router.put('/branches/:branchId/payment', requireRole('tenant-admin'), requireFeature('pages:paymentSettings'), validate(schemas.tenantSettingsUpdate), updateBranchAccount);

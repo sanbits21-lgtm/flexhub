@@ -8,8 +8,10 @@ const Equipment = require('../models/Equipment');
 const ClassSession = require('../models/ClassSession');
 const Booking = require('../models/Booking');
 const PtSession = require('../models/PtSession');
+const RenewalRequest = require('../models/RenewalRequest');
 const { statusFilter } = require('../utils/membershipStatus');
 const { deriveSessionStatus } = require('../utils/classSessionStatus');
+const { DEFAULT_TZ, validTz, partsIn, startOfDay, dayKey } = require('../utils/zonedTime');
 
 // One answer for the branch dashboard: every number on the screen, worked out here so the website and the mobile app show the same
 // thing. For a branch manager it is their branch; for the owner it is the whole gym, or one branch when ?branchId= is given.
@@ -30,40 +32,8 @@ const DAY = 86400000;
 const HOUR = 3600000;
 const INSIDE_WINDOW_MS = 3 * HOUR;
 const OVERDUE_AFTER_DAYS = 3;
-const DEFAULT_TZ = 'Asia/Kolkata';
 
-// ---------- time zones ----------
-
-// Building a formatter is slow, and one dashboard names some sixty days: build one per time zone and keep it. (An unknown zone
-// makes the constructor throw, so only real zones are ever kept.)
-const formatters = new Map();
-const formatterFor = (tz) => {
-  let f = formatters.get(tz);
-  if (!f) {
-    f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-    formatters.set(tz, f);
-  }
-  return f;
-};
-const partsIn = (d, tz) => {
-  const o = {};
-  formatterFor(tz).formatToParts(d).forEach((p) => { o[p.type] = p.value; });
-  return o;
-};
-const offsetMs = (d, tz) => {
-  const p = partsIn(d, tz);
-  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(d.getTime() / 1000) * 1000;
-};
-/** The instant a calendar day starts in `tz` (the day that contains `d`). */
-const startOfDay = (d, tz) => {
-  const p = partsIn(d, tz);
-  const local = Date.UTC(+p.year, +p.month - 1, +p.day);
-  let t = local - offsetMs(new Date(local), tz);
-  t = local - offsetMs(new Date(t), tz);
-  return new Date(t);
-};
-const dayKey = (d, tz) => { const p = partsIn(d, tz); return `${p.year}-${p.month}-${p.day}`; };
-const validTz = (tz) => { try { formatterFor(tz); return true; } catch { return false; } };
+// ---------- time zones: utils/zonedTime.js ----------
 
 const pct = (cur, prev) => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null);
 
@@ -250,7 +220,7 @@ exports.getOverview = async (req, res) => {
   const lapse = { ...memberMatch, membershipStatus: { $in: ['active', 'expired'] } };
   const monthStart = new Date(startOfDay(now, tz).getTime() - (Number(partsIn(now, tz).day) - 1) * DAY);
 
-  const [checkins, inside, newMembers, payments, expiring, expiredThisMonth, maintenanceDue, classes, feed, trainers, performance, activeMembers] = await Promise.all([
+  const [checkins, inside, newMembers, payments, expiring, expiredThisMonth, maintenanceDue, classes, feed, trainers, performance, activeMembers, renewalsToConfirm] = await Promise.all([
     checkinsBlock(match, day, now, tz),
     isToday ? Attendance.countDocuments({ ...match, checkOutAt: null, checkInAt: { $gte: new Date(now.getTime() - INSIDE_WINDOW_MS) } }) : Promise.resolve(null),
     newMembersBlock(match, day, tz),
@@ -263,6 +233,7 @@ exports.getOverview = async (req, res) => {
     trainersBlock(match, day, now),
     performanceBlock(req, now),
     Member.countDocuments({ $and: [memberMatch, statusFilter('active', now)] }),
+    RenewalRequest.countDocuments({ ...match, status: 'awaiting_confirmation' }),
   ]);
 
   const f = req.features || {};
@@ -286,7 +257,7 @@ exports.getOverview = async (req, res) => {
     attendance: { ...checkins.trend, peak: checkins.peak },
     classes,
     feed,
-    alerts: { expiredThisMonth, renewalsDue: expiring, pendingOverdue: payments.overdueCount, pendingOverdueAmount: payments.overdueAmount, maintenanceDue },
+    alerts: { expiredThisMonth, renewalsDue: expiring, pendingOverdue: payments.overdueCount, pendingOverdueAmount: payments.overdueAmount, maintenanceDue, renewalsToConfirm },
     performance,
     trainers,
   });

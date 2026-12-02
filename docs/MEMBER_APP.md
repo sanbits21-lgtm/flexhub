@@ -27,6 +27,44 @@ Workout and Diet (plan from the trainer, or make your own) · My gym (trainers, 
 Profile (photo, details, goals, password, theme, delete account) · My pass (rotating QR for the
 front desk; needs *QR check-in* on) · Payments (receipts; needs *Payment history in the member app* on).
 
+## Busy times (switch: *Busy times in the member app*, off by default)
+Home > **Busy times**. For the member's branch: how busy it is now, how busy each hour usually is on each day (from the last four
+weeks of check-ins), and quieter times later today. Needs *Attendance* on, and at least 30 check-ins in the four weeks.
+
+- Members see **levels** (quiet, moderate, busy), never a head count.
+- **Men and women:** off until the gym **owner** ticks *Show members the share of men and women* on the Attendance page. Even then
+  it appears only while at least 10 people are inside, including at least 3 women and 3 men, with the gender recorded for most of
+  them, and is rounded to the nearest 10%. In a quiet gym a count would point to one person.
+- "Inside now" means checked in within the last 3 hours and not checked out.
+
+## Writing and sharing plans (switch: *Members write and share plans*, off by default)
+On **Workout** and **Diet** a member can write their own plans (up to 30), and **Share** one: it gets an 8 character code. Another
+member of the **same gym** types the code to see the plan and save their own copy. Nobody can browse other members.
+
+- A code shows the plan as it was when shared (share again to update it), works for 90 days, and stops when the owner of the plan
+  taps *Stop sharing*, deletes the plan, or deletes their account.
+- Only plans the member wrote or saved can be shared. Generated plans can mention the member's health, and trainer plans were
+  written for one person.
+- The recipient sees the sharer's first name and a note that the plan was written by a member, not the gym.
+
+## Renewing from the app (switches: *Renew from the member app*, off by default, and *UPI payment collection*)
+Home > **Renew membership**: choose a plan, pay the gym's UPI ID (button or QR), enter the 12-digit transaction number. **Nothing
+changes until staff confirm** on **Renewal payments** (website menu, or *More* in the mobile app), after checking the money arrived.
+Confirming extends the membership and records a UPI payment with the transaction number; rejecting shows the member the reason.
+
+- The new period starts when the current one ends, even if the member picks a different plan, so paid days are never lost. (At the
+  front desk, changing the plan still starts today, so a wrong plan can be corrected.)
+- One waiting request per member; a transaction number can be used once per gym. The price is set by the server.
+- The gym needs a UPI ID saved (Payment settings), or the screen says to renew at the desk.
+
+## Trainers: one plan to many, body type, videos
+- **Send a plan** (trainer: *My Members*; owner and manager: *Members*; also in the mobile app): write once, narrow the list by
+  body type, goal, level and food preference, tick up to 200 members. Each gets their own copy. A trainer reaches only the members
+  assigned to them.
+- **Body type** (lean, athletic, heavier build) is set by staff in the plan window or the send list. Members never see it.
+- Each exercise can carry a **YouTube** link. Other sites are refused. The web app plays it in place (loaded only when tapped); the
+  mobile app opens YouTube. Generated plans never include links.
+
 ## Progress and badges
 **Progress** (from Home > *Progress & badges*) is private to the member. They log weight and, if they
 know it, body fat, with a date and a note; the screen draws their weight over time and shows the change

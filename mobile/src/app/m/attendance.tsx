@@ -5,6 +5,7 @@ import { api, type AttendanceRow, type MemberRow } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useBranch } from '../../lib/branch';
 import { say } from '../../lib/dialog';
+import { GenderSplitSetting } from '../../components/GenderSplitSetting';
 import { fmtDateTime } from '../../lib/format';
 import { useLoad } from '../../lib/hooks';
 
@@ -38,6 +39,7 @@ export default function Attendance() {
   return (
     <Screen onRefresh={reload}>
       <Stack.Screen options={{ title: 'Attendance' }} />
+      <GenderSplitSetting />
       <ErrorText>{error}</ErrorText>
       {needsBranch && <Banner tone="warn">Pick a branch on the Home tab to record attendance.</Banner>}
       {can('features:qrCheckIn') && <Button title="Scan member pass" icon="qr-code" onPress={() => router.push('/m/scan')} />}

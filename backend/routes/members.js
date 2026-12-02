@@ -15,6 +15,9 @@ router.use(protect, scopeContext, attachFeatures);
 router.get('/me', getMe);
 
 router.get('/', requireRole('tenant-admin', 'branch-manager', 'trainer'), list);
+// Sending one plan to many members (before the ':id' routes, which would otherwise read these words as an id).
+router.get('/plan-audience', requireRole('tenant-admin', 'branch-manager', 'trainer'), plans.audience);
+router.post('/plans/bulk', requireRole('tenant-admin', 'branch-manager', 'trainer'), plans.createForMany);
 router.get('/:id', getOne);
 router.get('/:id/progress', getProgress);
 // enforceWriteScope runs before validate so the schema sees the server-stamped
@@ -32,6 +35,7 @@ router.post('/:id/body-metrics', requireRole('branch-manager', 'trainer'), addBo
 // Customised workout / diet plans for a member. A trainer reaches only members assigned
 // to them (see buildMemberFilter), so no extra ownership check is needed here.
 const planStaff = requireRole('tenant-admin', 'branch-manager', 'trainer');
+router.put('/:id/body-type', planStaff, plans.setBodyType);
 router.get('/:id/plans', planStaff, plans.list);
 router.post('/:id/plans/draft', planStaff, plans.draft);
 router.post('/:id/plans', planStaff, plans.create);

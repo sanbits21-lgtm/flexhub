@@ -17,6 +17,7 @@ import BulkUploadMembersModal from '../../components/BulkUploadMembersModal';
 import PaymentReceipt from '../../components/PaymentReceipt';
 import RenewMembershipModal from '../../components/RenewMembershipModal';
 import MemberPlansModal from '../../components/MemberPlansModal';
+import SendPlanModal from '../../components/SendPlanModal';
 import { accountForBranch, buildUpiLink } from '../../utils/upi';
 import { addPlanMonths } from '../../utils/planDuration';
 import CustomFieldInputs from '../../components/CustomFieldInputs';
@@ -70,6 +71,7 @@ export default function Members() {
   const canAssignTrainer = useFeature('features:trainerAssignment');
   const canShowPersonalDetails = useFeature('fields:memberPersonalDetails');
   const canRemind = useFeature('features:whatsappReminders');
+  const [sendingPlan, setSendingPlan] = useState(false);
   const canBulkWhatsApp = useFeature('features:whatsappBulk');
   const [searchParams] = useSearchParams();
   const [showRemind, setShowRemind] = useState(() => searchParams.get('remind') === '1' && canRemind);
@@ -438,22 +440,22 @@ export default function Members() {
           {canBulkUpload && (
             <button onClick={() => setShowBulkModal(true)} className={`${toolBtn} hidden sm:block`}>Bulk Upload</button>
           )}
+          <button onClick={() => setSendingPlan(true)} className={`${toolBtn} hidden sm:block`}>Send a plan</button>
           <button onClick={openAddModal} className="bg-accent-strong text-white rounded-xl px-4 py-2 text-sm sm:text-base dark:bg-accent dark:text-accent-ink dark:font-semibold dark:hover:bg-accent-hover">
             <span className="sm:hidden">+ Add</span><span className="hidden sm:inline">+ Add Member</span>
           </button>
-          {(canBulkUpload || canRemind) && (
-            <div ref={menuRef} className="relative sm:hidden">
-              <button type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} className={`${toolBtn} px-2.5`}>
-                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-              </button>
-              {menuOpen && (
-                <div role="menu" className="absolute right-0 mt-1 z-20 min-w-40 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg py-1">
-                  {canRemind && <button role="menuitem" onClick={() => { setMenuOpen(false); setShowRemind(true); }} className="block w-full text-left px-4 py-2 text-sm text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700">WhatsApp reminders</button>}
-                  {canBulkUpload && <button role="menuitem" onClick={() => { setMenuOpen(false); setShowBulkModal(true); }} className="block w-full text-left px-4 py-2 text-sm text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700">Bulk Upload</button>}
-                </div>
-              )}
-            </div>
-          )}
+          <div ref={menuRef} className="relative sm:hidden">
+            <button type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} className={`${toolBtn} px-2.5`}>
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+            </button>
+            {menuOpen && (
+              <div role="menu" className="absolute right-0 mt-1 z-20 min-w-40 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg py-1">
+                {canRemind && <button role="menuitem" onClick={() => { setMenuOpen(false); setShowRemind(true); }} className="block w-full text-left px-4 py-2 text-sm text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700">WhatsApp reminders</button>}
+                <button role="menuitem" onClick={() => { setMenuOpen(false); setSendingPlan(true); }} className="block w-full text-left px-4 py-2 text-sm text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700">Send a plan</button>
+                {canBulkUpload && <button role="menuitem" onClick={() => { setMenuOpen(false); setShowBulkModal(true); }} className="block w-full text-left px-4 py-2 text-sm text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700">Bulk Upload</button>}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -838,6 +840,7 @@ export default function Members() {
       </Modal>
 
       <MemberPlansModal open={!!plansMember} member={plansMember} onClose={() => setPlansMember(null)} />
+      <SendPlanModal open={sendingPlan} onClose={() => setSendingPlan(false)} />
 
       <RenewMembershipModal
         open={!!renewingMember}

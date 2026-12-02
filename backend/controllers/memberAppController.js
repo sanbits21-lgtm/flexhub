@@ -167,7 +167,8 @@ exports.getPlans = async (req, res) => {
   // Two shelves per type: what the member generated themselves, and what their trainer
   // assigned. Both are shown; neither replaces the other.
   const latest = (type, staff) => MemberPlan.findOne({
-    memberId: req.member._id, type, isActive: { $ne: false }, source: staff ? 'staff' : { $ne: 'staff' },
+    // "Own" here means generated for them; plans they wrote or saved have their own list (memberOwnPlanController).
+    memberId: req.member._id, type, isActive: { $ne: false }, source: staff ? 'staff' : { $in: ['ai', 'rules'] },
   }).sort({ createdAt: -1 }).select('source content createdAt createdByName');
   const [workout, diet, assignedWorkout, assignedDiet] = await Promise.all([
     latest('workout', false), latest('diet', false), latest('workout', true), latest('diet', true),
@@ -187,7 +188,7 @@ exports.generate = async (req, res) => {
 
   // Each generation can be a paid model call, so cap it per member.
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const recent = await MemberPlan.countDocuments({ memberId: req.member._id, source: { $ne: 'staff' }, createdAt: { $gte: since } });
+  const recent = await MemberPlan.countDocuments({ memberId: req.member._id, source: { $in: ['ai', 'rules'] }, createdAt: { $gte: since } });
   if (recent >= DAILY_GENERATION_LIMIT) {
     return res.status(429).json({ message: `You can generate ${DAILY_GENERATION_LIMIT} plans a day. Try again tomorrow.` });
   }
@@ -251,10 +252,13 @@ exports.deleteAccount = async (req, res) => {
       name: 'Deleted member', phone: 'deleted', password: await require('bcryptjs').hash(crypto.randomBytes(32).toString('hex'), 10),
       isActive: false, membershipStatus: 'cancelled', passwordResetAt: now, bodyMetrics: [], assignedTrainerId: null,
     },
-    $unset: { email: '', photoUrl: '', dob: '', gender: '', emergencyContact: '', healthNotes: '', fitnessGoal: '', experienceLevel: '', dietPreference: '' },
+    $unset: { email: '', photoUrl: '', dob: '', gender: '', emergencyContact: '', healthNotes: '', fitnessGoal: '', experienceLevel: '', dietPreference: '', bodyType: '' },
   });
   await Promise.all([
     MemberPlan.deleteMany({ memberId: member._id }),
+    require('../models/PlanShare').deleteMany({ memberId: member._id }),
+    // A payment already confirmed stays in the gym's books; one still waiting is withdrawn with the account.
+    require('../models/RenewalRequest').updateMany({ memberId: member._id, status: 'awaiting_confirmation' }, { $set: { status: 'cancelled', decidedAt: now } }),
     require('../models/AnnouncementRead').deleteMany({ memberId: member._id }),
     PtSession.updateMany({ memberId: member._id, status: 'scheduled', startAt: { $gte: now } }, { $set: { status: 'cancelled' } }),
     Booking.updateMany({ memberId: member._id, status: { $in: ['booked', 'waitlisted'] } }, { $set: { status: 'cancelled' } }),

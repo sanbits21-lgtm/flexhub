@@ -150,6 +150,7 @@ app.use('/api/equipment', equipmentRoutes);
 app.use('/api/membership-plans', membershipPlanRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/renewal-requests', require('./routes/renewals'));
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
 app.use('/api/reports', reportRoutes);

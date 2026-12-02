@@ -68,6 +68,7 @@ export default function People() {
     <Screen title="Members" subtitle={`${total} ${filter === 'all' ? 'in total' : 'shown'}`} onRefresh={refresh}
       fab={<Fab title="Add member" icon="person-add" onPress={() => router.push('/m/member-form')} />}>
       <BranchBar />
+      <Button title="Send a plan to several members" kind="secondary" small icon="paper-plane" onPress={() => router.push('/send-plan')} />
       <Field label="Search" value={search} onChangeText={setSearch} placeholder="Name" autoCapitalize="none" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
         <Choice value={filter} options={FILTERS} onChange={setFilter} />

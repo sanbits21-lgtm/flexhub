@@ -5,6 +5,7 @@ const Member = require('../models/Member');
 const User = require('../models/User');
 const Attendance = require('../models/Attendance');
 const MemberPayment = require('../models/MemberPayment');
+const RenewalRequest = require('../models/RenewalRequest');
 const { statusFilter } = require('../utils/membershipStatus');
 const Equipment = require('../models/Equipment');
 const TenantSubscriptionInvoice = require('../models/TenantSubscriptionInvoice');
@@ -350,11 +351,12 @@ exports.getSummary = async (req, res) => {
 exports.getAlerts = async (req, res) => {
   const now = new Date();
   const lapse = { ...req.scope, isActive: true, membershipStatus: { $in: ['active', 'expired'] } };
-  const [expiredCount, expiringSoonCount] = await Promise.all([
+  const [expiredCount, expiringSoonCount, pendingRenewals] = await Promise.all([
     Member.countDocuments({ ...lapse, membershipEnd: { $lt: now } }),
     Member.countDocuments({ ...lapse, membershipEnd: { $gte: now, $lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) } }),
+    RenewalRequest.countDocuments({ ...req.scope, status: 'awaiting_confirmation' }),
   ]);
-  res.json({ expiredCount, expiringSoonCount });
+  res.json({ expiredCount, expiringSoonCount, pendingRenewals });
 };
 
 // Just the per-branch numbers, without the rest of the summary.

@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { youtubeId, youtubeUrl } = require('./youtube');
 
 const DISCLAIMER = 'These are general fitness and nutrition suggestions, not medical advice. Check with a doctor before starting, especially if you have a health condition, injury or are pregnant. Stop if anything hurts.';
 
@@ -17,6 +18,10 @@ const workoutSchema = z.object({
       restSec: z.number().int().min(0).max(600).default(60),
       equipment: z.string().max(60).default('Bodyweight'),
       notes: z.string().max(200).default(''),
+      // A YouTube video showing the exercise, stored in one form whatever was pasted. Empty = none.
+      videoUrl: z.string().trim().max(300).optional()
+        .refine((v) => !v || youtubeId(v), 'must be a YouTube video link')
+        .transform((v) => (v ? youtubeUrl(youtubeId(v)) : '')),
     })).min(1).max(12),
   })).min(1).max(7),
   notes: z.array(z.string().max(200)).max(8).default([]),
@@ -205,7 +210,13 @@ const aiPlan = async (type, profile) => {
     }],
   });
   const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  return SCHEMAS[type].parse(extractJson(text));
+  return withoutVideos(SCHEMAS[type].parse(extractJson(text)));
+};
+
+// A model invents plausible video addresses. Links come only from a person who has watched the video.
+const withoutVideos = (plan) => {
+  (plan.days || []).forEach((d) => d.exercises.forEach((e) => { e.videoUrl = ''; }));
+  return plan;
 };
 
 // Returns { source, content }. `allowAi` is the tenant's features:aiPlans flag. Any AI
@@ -222,4 +233,4 @@ const generatePlan = async ({ type, profile, allowAi }) => {
   return { source: 'rules', content: { ...SCHEMAS[type].parse(rules(type, profile)), disclaimer: DISCLAIMER } };
 };
 
-module.exports = { generatePlan, buildProfile, rules, SCHEMAS, DISCLAIMER, ageFrom };
+module.exports = { generatePlan, buildProfile, rules, SCHEMAS, DISCLAIMER, ageFrom, withoutVideos };

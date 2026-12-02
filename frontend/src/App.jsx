@@ -41,6 +41,7 @@ import Payroll from './pages/tenant/Payroll';
 import Announcements from './pages/branch/Announcements';
 import WhatsApp from './pages/branch/WhatsApp';
 import Billing from './pages/tenant/Billing';
+import RenewalRequests from './pages/branch/RenewalRequests';
 import ScanPass from './pages/branch/ScanPass';
 import PaymentsToConfirm from './pages/platform/PaymentsToConfirm';
 
@@ -96,6 +97,8 @@ export default function App() {
           <Route path="/equipment" element={<RoleRoute allow={['branch-manager', 'tenant-admin']}><AppLayout><FeatureRoute feature="pages:equipment"><Equipment /></FeatureRoute></AppLayout></RoleRoute>} />
           <Route path="/attendance" element={<RoleRoute allow={['branch-manager', 'tenant-admin', 'trainer']}><AppLayout><FeatureRoute feature="pages:attendance"><Attendance /></FeatureRoute></AppLayout></RoleRoute>} />
           <Route path="/payments" element={<RoleRoute allow={['branch-manager', 'tenant-admin']}><AppLayout><Payments /></AppLayout></RoleRoute>} />
+          {/* Not behind the switch: payments already sent must still be answerable if the member side is turned off. */}
+          <Route path="/renewals" element={<RoleRoute allow={['branch-manager', 'tenant-admin']}><AppLayout><RenewalRequests /></AppLayout></RoleRoute>} />
 
           <Route path="/member-app-qr" element={<RoleRoute allow={['branch-manager', 'tenant-admin']}><AppLayout><MemberAppQr /></AppLayout></RoleRoute>} />
           <Route path="/ratings" element={<RoleRoute allow={['branch-manager', 'tenant-admin']}><AppLayout><FeatureRoute feature="features:ratings"><Ratings /></FeatureRoute></AppLayout></RoleRoute>} />

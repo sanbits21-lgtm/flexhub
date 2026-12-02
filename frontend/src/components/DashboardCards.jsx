@@ -1,64 +1,14 @@
 import { Link } from 'react-router-dom';
-import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bike, CalendarDays, Dumbbell, Flower2, HeartPulse, Music, Sparkles, Swords, TrendingUp, Trophy, Users, Waves,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-import { ChevronDown } from 'lucide-react';
 import Widget from './Widget';
-import { trendOf } from './StatCard';
 import Sparkline from './Sparkline';
 import { useChartColors } from '../utils/chartColors';
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
-const compact = (n) => new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
-
-const INK = {
-  light: { muted: '#7A8499', grid: '#E3E6EC', tooltip: '#FFFFFF', border: '#DDE1E8' },
-  dark: { muted: '#A3ABBC', grid: '#242935', tooltip: '#1A1E26', border: '#2C3340' },
-};
-
-/** Money over the months as a filled line, with the total and the change since the month before. */
-export function RevenueCard({ title = 'Revenue overview', icon, data = [], className = '' }) {
-  const { theme } = useTheme();
-  const chart = useChartColors();
-  const ink = INK[theme];
-  const values = data.map((d) => d.amount);
-  const total = values.reduce((s, n) => s + n, 0);
-  const change = trendOf(values);
-  return (
-    <Widget title={title} icon={icon} action={<span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3.5 py-1.5 text-xs text-gray-600 shadow-sm dark:border-white/10 dark:bg-transparent dark:px-3 dark:py-1 dark:text-gray-300 dark:shadow-none">Last {data.length} months <ChevronDown className="h-3.5 w-3.5 dark:hidden" aria-hidden="true" /></span>} className={className} bodyClassName="relative flex flex-col overflow-hidden">
-      <div className="px-4">
-        <p className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">{inr(total)}</p>
-        {change !== null && (
-          <p className={`mt-1 flex w-fit items-center gap-1 rounded-full px-3 py-1 text-sm font-medium dark:mt-0 dark:bg-transparent dark:p-0 dark:font-normal ${change >= 0 ? 'bg-[#E3F9ED] text-accent-strong dark:text-accent' : 'bg-[#FFEFED] text-red-500 dark:text-red-400'}`}>
-            <ArrowUpRight className={`h-4 w-4 ${change < 0 ? 'rotate-90' : ''}`} aria-hidden="true" />
-            {Math.abs(change)}% <span className="text-gray-500 dark:text-gray-400">vs the month before</span>
-          </p>
-        )}
-      </div>
-      <div className="relative min-h-0 flex-1 px-1 pb-2 pt-2">
-        <div className="absolute inset-0 px-1 pb-2 pt-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 8, right: 14, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="rev-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor={chart.accent} stopOpacity={chart.dark ? 0.35 : 0.22} />
-                  <stop offset="1" stopColor={chart.accent} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} stroke={ink.grid} />
-              <XAxis dataKey="month" tick={{ fill: ink.muted, fontSize: 12 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: ink.muted, fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={compact} width={44} />
-              <Tooltip contentStyle={{ background: ink.tooltip, border: `1px solid ${ink.border}`, borderRadius: 12, fontSize: 12 }} formatter={(v) => [inr(v), 'Collected']} />
-              <Area type="monotone" dataKey="amount" stroke={chart.accent} strokeWidth={2.5} fill="url(#rev-fill)" dot={{ r: 3, fill: chart.accent, stroke: chart.dotRing, strokeWidth: 1 }} activeDot={{ r: 5 }} isAnimationActive={false} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </Widget>
-  );
-}
 
 /** Active against inactive members as a ring, with the share in the middle. */
 export function MembershipDonut({ title = 'Membership', icon, active = 0, total = 0, className = '' }) {

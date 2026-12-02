@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { Text, View, Pressable } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { Avatar } from '../../components/Avatar';
 import { Banner, Card, Hero, HomeSkeleton, LoadError, Muted, Pill, Row, Screen, Section, Stat, StatGrid } from '../../components/ui';
@@ -40,7 +40,8 @@ function MemberHome() {
   const summary = data?.summary;
   const left = daysUntil(summary?.membershipEnd);
   const expired = summary?.membershipStatus === 'expired' || (left !== null && left < 0);
-  const nudge = summary ? renewalNudge({ end: summary.membershipEnd, status: summary.membershipStatus }) : null;
+  const canRenew = can('features:memberRenewal') && can('features:upiPayments');
+  const nudge = summary ? renewalNudge({ end: summary.membershipEnd, status: summary.membershipStatus }, Date.now(), { inApp: canRenew }) : null;
   const incomplete = profile && (!profile.fitnessGoal || !profile.weightKg || !profile.heightCm);
 
   const now = Date.now();
@@ -67,7 +68,9 @@ function MemberHome() {
         <Stat label="Status" value={cap(expired ? 'expired' : summary?.membershipStatus ?? '-')} tone={expired ? 'danger' : 'success'} hint={profile?.memberCode} />
       </StatGrid>
 
-      {nudge && <Banner tone="warn">{nudge.text}</Banner>}
+      {nudge && (canRenew
+        ? <Pressable onPress={() => router.push('/renew')} accessibilityRole="button"><Banner tone="warn">{nudge.text}</Banner></Pressable>
+        : <Banner tone="warn">{nudge.text}</Banner>)}
 
       {data?.notices && data.notices.items.length > 0 && (
         <Card>
@@ -87,6 +90,8 @@ function MemberHome() {
       <Section title="Quick actions" />
       <Card>
         {(can('features:qrCheckIn') || can('features:geoCheckIn')) && <Row icon="qr-code" tone="accent" title={can('features:qrCheckIn') ? 'My pass' : 'Check in'} subtitle={can('features:geoCheckIn') ? 'Show your pass, or be checked in on arrival' : 'Show this at the front desk'} onPress={() => router.push('/pass')} />}
+        {can('features:peakHours') && can('pages:attendance') && <Row icon="time" title="Busy times" subtitle="See when the gym is quieter" onPress={() => router.push('/busy')} />}
+        {canRenew && <Row icon="wallet" title="Renew membership" subtitle="Pay by UPI from your phone" onPress={() => router.push('/renew')} />}
         <Row icon="barbell" title="Today's workout" subtitle="See or make a workout plan" onPress={() => router.push('/workout')} />
         <Row icon="nutrition" title="Meal plan" subtitle="Calories and meals for your goal" onPress={() => router.push('/diet')} />
         <Row icon="stats-chart" title="Progress & badges" subtitle="Your weight, streaks and milestones" onPress={() => router.push('/progress')} />

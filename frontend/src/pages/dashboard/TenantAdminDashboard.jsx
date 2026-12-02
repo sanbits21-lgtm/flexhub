@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Building2, CalendarCheck, CreditCard, Dumbbell, IndianRupee, QrCode, TrendingUp, UserPlus, Users, Activity } from 'lucide-react';
+import { BarChart3, Building2, CalendarCheck, CreditCard, Dumbbell, IndianRupee, QrCode, UserPlus, Users, Activity } from 'lucide-react';
 import { branchesAPI, dashboardAPI, paymentsAPI } from '../../services/api';
 import StatCard from '../../components/StatCard';
 import Widget from '../../components/Widget';
 import DataTable from '../../components/DataTable';
 import BarChartCard from '../../components/BarChartCard';
-import { MembershipDonut, PlansTrending, QuickActions, RevenueCard, SportsActivities, UpcomingBookings, UpgradeCard } from '../../components/DashboardCards';
+import { MembershipDonut, PlansTrending, QuickActions, SportsActivities, UpcomingBookings, UpgradeCard } from '../../components/DashboardCards';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardFrame, useExpiryTiles, paymentColumns } from './shared';
 import BranchOverview from './BranchOverview';
+import RevenueOverview from '../../components/RevenueOverview';
 
 function TenantAnalytics({ data, reload }) {
   const { subscription } = useAuth();
@@ -16,6 +17,7 @@ function TenantAnalytics({ data, reload }) {
   const [branchId, setBranchId] = useState('');
   const [branchSummary, setBranchSummary] = useState(null);
   const [payments, setPayments] = useState([]);
+  const [renewals, setRenewals] = useState(0); // a renewal adds money: the revenue chart asks again
 
   const loadDetail = () => Promise.all([
     branchId ? dashboardAPI.summary(branchId) : Promise.resolve(null),
@@ -28,7 +30,7 @@ function TenantAnalytics({ data, reload }) {
 
   // A renewal moves the member out of the Expired/Expiring lists, so the overall summary
   // and any drilled-into branch summary both need re-fetching.
-  const handleRenewed = () => { reload(); loadDetail(); };
+  const handleRenewed = () => { reload(); loadDetail(); setRenewals((n) => n + 1); };
 
   const view = branchSummary || data;
   const branchRow = data.perBranch?.find((b) => b.branchId === branchId);
@@ -67,7 +69,7 @@ function TenantAnalytics({ data, reload }) {
   });
 
   const tiles = [
-    { id: 'collections-chart', title: 'Revenue overview', span: trialing ? 'lg:col-span-5' : 'lg:col-span-7', node: <RevenueCard icon={TrendingUp} data={view.collectionsByMonth || []} /> },
+    { id: 'collections-chart', title: 'Revenue overview', span: trialing ? 'lg:col-span-5' : 'lg:col-span-7', node: <RevenueOverview branchId={branchId} refreshKey={renewals} /> },
     { id: 'bookings', title: 'Upcoming bookings', span: trialing ? 'lg:col-span-4' : 'lg:col-span-5', node: <UpcomingBookings sessions={view.upcomingSessions || []} /> },
     ...(trialing ? [{ id: 'upgrade', title: 'Upgrade', span: 'lg:col-span-3', node: <UpgradeCard daysLeft={subscription.daysLeft} /> }] : []),
     { id: 'membership', title: 'Membership', span: 'lg:col-span-4', node: <MembershipDonut active={view.activeMembers || 0} total={totalMembers} /> },

@@ -89,7 +89,7 @@ const forbidCrossMemberAccess = (req, res) => {
 exports.getOne = async (req, res) => {
   if (forbidCrossMemberAccess(req, res)) return;
   const filter = { ...buildMemberFilter(req), _id: req.params.id };
-  const member = await Member.findOne(filter).select('-password');
+  const member = await Member.findOne(filter).select(req.actorType === 'member' ? '-password -customFields -bodyType' : '-password');
   if (!member) return res.status(404).json({ message: 'Member not found' });
   res.json(withDerivedStatus(member));
 };
@@ -111,6 +111,7 @@ const Tenant = require('../models/Tenant');
 const { accountFor } = require('../utils/paymentAccounts');
 const { memberRoom } = require('../utils/subscription');
 const { newInvoiceNumber } = require('../utils/invoiceNumber');
+const { applyRenewal } = require('../utils/renewal');
 const { revokeActor } = require('../utils/sessions');
 const { planAllowedAt } = require('../utils/planBranches');
 
@@ -437,37 +438,9 @@ exports.renew = async (req, res) => {
   if (!plan) return res.status(400).json({ message: 'Membership plan not found for this tenant' });
   if (!planAllowedAt(plan, member.branchId)) return res.status(400).json({ message: 'This plan belongs to a different branch' });
 
-  // Renewing early onto the SAME plan extends from the existing expiry so unused days
-  // aren't burned. Switching to a DIFFERENT plan is treated as a correction/change, not
-  // a top-up — it starts today regardless of remaining time, so a wrong plan picked by
-  // mistake can actually be fixed rather than just queuing the right plan up behind it.
-  // An already-lapsed membership always restarts from today either way. Same
-  // calendar-month math as onboarding (utils/planDuration.js), never a fixed day count.
-  const isPlanChange = member.membershipPlanId && String(member.membershipPlanId) !== String(plan._id);
-  const now = new Date();
-  const start = !isPlanChange && member.membershipEnd && new Date(member.membershipEnd) > now
-    ? new Date(member.membershipEnd)
-    : now;
-  const end = addPlanDuration(start, plan.durationUnit);
-
-  const updated = await Member.findOneAndUpdate(
-    filter,
-    { membershipPlanId: plan._id, membershipStart: start, membershipEnd: end, membershipStatus: 'active' },
-    { new: true }
-  ).select('-password');
-
-  const payment = await MemberPayment.create({
-    tenantId: member.tenantId,
-    branchId: member.branchId,
-    memberId: member._id,
-    membershipPlanId: plan._id,
-    amount: amount != null ? amount : plan.price,
-    method,
-    upiId: method === 'upi' ? (await accountFor(member.tenantId, member.branchId)).upiId || undefined : undefined,
-    status: 'paid',
-    invoiceNumber: newInvoiceNumber(),
-    paidAt: now,
-  });
+  const upiId = method === 'upi' ? (await accountFor(member.tenantId, member.branchId)).upiId || undefined : undefined;
+  // The same rules as a payment the member makes from their app (utils/renewal.js).
+  const { updated, payment, end } = await applyRenewal({ member, plan, amount, method, upiId, filter });
 
   logAudit(req, 'RENEW_MEMBERSHIP', {
     type: 'Member',

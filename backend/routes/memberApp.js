@@ -6,6 +6,10 @@ const c = require('../controllers/memberAppController');
 const progress = require('../controllers/memberProgressController');
 const ratings = require('../controllers/ratingController');
 const notices = require('../controllers/memberNoticeController');
+const busy = require('../controllers/busyController');
+const ownPlans = require('../controllers/memberOwnPlanController');
+const renewal = require('../controllers/renewalController');
+const { validate, schemas } = require('../middleware/validate');
 
 // Member-only API for the mobile app. A separate router (rather than loosening
 // /api/equipment and /api/staff, which are staff-only on purpose) keeps the member's
@@ -47,6 +51,26 @@ router.get('/notices', notices.list);
 router.post('/notices/read-all', notices.markAllRead);
 router.post('/notices/:id/read', notices.markRead);
 router.post('/plans/generate', c.generate);
+
+// How busy the branch usually is, and now. Built from attendance, so it needs that switched on too.
+router.get('/busy', requireFeature('features:peakHours'), requireFeature('pages:attendance'), busy.get);
+
+// Plans the member writes, and passing them on with a share code.
+const sharing = requireFeature('features:planSharing');
+router.get('/my-plans', sharing, ownPlans.list);
+router.post('/my-plans', sharing, ownPlans.create);
+router.put('/my-plans/:id', sharing, ownPlans.update);
+router.delete('/my-plans/:id', sharing, ownPlans.remove);
+router.post('/my-plans/:id/share', sharing, ownPlans.share);
+router.delete('/my-plans/:id/share', sharing, ownPlans.stopSharing);
+router.post('/shared-plans/preview', sharing, ownPlans.preview);
+router.post('/shared-plans/save', sharing, ownPlans.save);
+
+// Paying for the next period by UPI; staff confirm it (routes/renewals.js).
+const renewing = [requireFeature('features:memberRenewal'), requireFeature('features:upiPayments')];
+router.get('/renewal', ...renewing, renewal.options);
+router.post('/renewal', ...renewing, validate(schemas.renewalSubmit), renewal.submit);
+router.delete('/renewal/:id', ...renewing, renewal.cancel);
 
 // Own body changes and badges (private to the member).
 router.get('/progress', progress.get);

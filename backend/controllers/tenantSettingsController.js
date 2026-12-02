@@ -17,7 +17,7 @@ const MIN_LOGO_PIXELS = 64;
 // member's payment); only tenant-admin may change it — deliberately scoped to just these
 // two fields, never the full Tenant document (billing/maxBranches stay platform-controlled).
 exports.getMine = async (req, res) => {
-  const tenant = await Tenant.findById(req.scope.tenantId).select('name upiId upiPaymentLink');
+  const tenant = await Tenant.findById(req.scope.tenantId).select('name upiId upiPaymentLink showGenderSplit');
   if (!tenant) return res.status(404).json({ message: 'Tenant not found' });
   // `upiId` / `upiPaymentLink` stay the gym's default account. A branch that banks separately appears
   // in `branchAccounts` (only branches the caller can see: a branch manager gets their own, if any).
@@ -67,6 +67,15 @@ const memberAppLinkView = async (tenant, req) => {
   const platform = settings.memberAppUrl ? fill(settings.memberAppUrl, tenant) : '';
   const { url, source } = resolveMemberAppLink({ tenant, platformTemplate: settings.memberAppUrl, automatic });
   return { url, source, gymName: tenant.name, custom: tenant.memberAppUrl || '', platform, automatic };
+};
+
+// Whether members see the rough split between men and women inside (shown only when the gym is busy: controllers/busyController.js).
+exports.setGenderSplit = async (req, res) => {
+  if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ message: 'enabled must be true or false.' });
+  const tenant = await Tenant.findByIdAndUpdate(req.scope.tenantId, { showGenderSplit: req.body.enabled }, { new: true }).select('showGenderSplit');
+  if (!tenant) return res.status(404).json({ message: 'Tenant not found' });
+  logAudit(req, 'SET_GENDER_SPLIT', { type: 'Tenant', id: tenant._id, metadata: { enabled: tenant.showGenderSplit } });
+  res.json({ showGenderSplit: tenant.showGenderSplit });
 };
 
 exports.getMemberAppLink = async (req, res) => {

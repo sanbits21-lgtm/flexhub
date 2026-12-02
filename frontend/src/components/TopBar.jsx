@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock, Menu, Search } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, IndianRupee, Menu, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { dashboardAPI } from '../services/api';
 import UserMenu from './UserMenu';
@@ -19,6 +19,7 @@ function useAlerts(enabled) {
       if (cancelled) return;
       const d = res.data || {};
       setItems([
+        { id: 'renewals', count: d.pendingRenewals || 0, text: (n) => `${n} renewal payment${n === 1 ? '' : 's'} to confirm`, to: '/renewals', icon: IndianRupee, tone: 'text-emerald-500' },
         { id: 'expired', count: d.expiredCount || 0, text: (n) => `${n} membership${n === 1 ? ' has' : 's have'} expired`, to: '/members?status=expired', icon: AlertTriangle, tone: 'text-red-500' },
         { id: 'expiring', count: d.expiringSoonCount || 0, text: (n) => `${n} membership${n === 1 ? ' expires' : 's expire'} within 7 days`, to: '/members?expiring=7', icon: CalendarClock, tone: 'text-amber-500' },
       ].filter((i) => i.count > 0));

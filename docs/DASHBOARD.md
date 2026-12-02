@@ -29,3 +29,10 @@ Days are cut at midnight in the branch's own time zone (default India time).
 
 ## Where the code is
 `backend/controllers/dashboardOverviewController.js` (numbers) · `frontend/src/pages/dashboard/BranchOverview.jsx` · `mobile/src/screens/ManagerHome.tsx` · tests in `backend/tests/dashboardOverview.test.js` (24).
+
+## Revenue overview (Business analytics tab; also the mobile app's analytics)
+Money collected, day by day. **Month** is shown first; **Week** (Monday to Sunday) and **Day** can be chosen, for any date. A period
+still running is compared with the same stretch of the one before. "Collected" means payments marked paid, by the day they were
+paid, cut at midnight in the branch's time zone (India time for all branches together). `GET /api/dashboard/revenue?view=day|week|month&date=YYYY-MM-DD&branchId=`
+(owner and branch manager; a manager sees their own branch).
+

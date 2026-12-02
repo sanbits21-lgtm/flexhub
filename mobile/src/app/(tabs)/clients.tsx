@@ -21,6 +21,7 @@ export default function Clients() {
   return (
     <Screen title="Members" subtitle={`${data?.members.length ?? 0} assigned to you`} onRefresh={reload}>
       <ErrorText>{error}</ErrorText>
+      <Button title="Send a plan to several members" icon="paper-plane" onPress={() => router.push('/send-plan')} />
       <Field label="Search" value={search} onChangeText={setSearch} placeholder="Name or member code" autoCapitalize="none" />
       {list.length === 0 && <Card><EmptyState icon="people-outline" title={data?.members.length ? 'No match' : 'No members yet'} text={data?.members.length ? undefined : 'Ask your branch manager to assign members to you.'} /></Card>}
       {list.map((m) => (
@@ -36,7 +37,7 @@ export default function Clients() {
           <Button title="Schedule a session" kind="secondary" small icon="calendar" onPress={() => router.push({ pathname: '/schedule', params: { memberId: m._id } })} />
         </Card>
       ))}
-      <Muted>Workout and diet plans are written on the FitzyClub website for now.</Muted>
+      <Muted>To change one member's own plan, use the FitzyClub website.</Muted>
     </Screen>
   );
 }

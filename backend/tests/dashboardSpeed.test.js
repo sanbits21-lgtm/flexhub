@@ -36,21 +36,21 @@ describe('notification counts', () => {
   it('are the same numbers the owner summary shows', async () => {
     const [a, s] = [await alerts(A.adminToken), await summary(A.adminToken)];
     expect(a.status).toBe(200);
-    expect(a.body).toEqual({ expiredCount: 2, expiringSoonCount: 1 });
-    expect(a.body).toEqual({ expiredCount: s.body.expiredCount, expiringSoonCount: s.body.expiringSoonCount });
+    expect(a.body).toEqual({ expiredCount: 2, expiringSoonCount: 1, pendingRenewals: 0 });
+    expect(a.body).toMatchObject({ expiredCount: s.body.expiredCount, expiringSoonCount: s.body.expiringSoonCount });
   });
 
   it('include "expiring soon" for a branch manager (the bell never showed it: their summary names it differently)', async () => {
     const [a, s] = [await alerts(A.managerToken), await summary(A.managerToken)];
-    expect(a.body).toEqual({ expiredCount: s.body.expiredCount, expiringSoonCount: s.body.expiringSoon });
+    expect(a.body).toMatchObject({ expiredCount: s.body.expiredCount, expiringSoonCount: s.body.expiringSoon });
     expect(a.body.expiringSoonCount).toBe(1);
   });
 
   it('stay inside the caller\'s own gym, whatever branch is asked for', async () => {
-    expect((await alerts(B.adminToken)).body).toEqual({ expiredCount: 0, expiringSoonCount: 0 });
-    expect((await alerts(B.adminToken, `?branchId=${A.branch._id}`)).body).toEqual({ expiredCount: 0, expiringSoonCount: 0 });
+    expect((await alerts(B.adminToken)).body).toEqual({ expiredCount: 0, expiringSoonCount: 0, pendingRenewals: 0 });
+    expect((await alerts(B.adminToken, `?branchId=${A.branch._id}`)).body).toEqual({ expiredCount: 0, expiringSoonCount: 0, pendingRenewals: 0 });
     // a manager cannot widen or move their own branch
-    expect((await alerts(B.managerToken, `?branchId=${A.branch._id}`)).body).toEqual({ expiredCount: 0, expiringSoonCount: 0 });
+    expect((await alerts(B.managerToken, `?branchId=${A.branch._id}`)).body).toEqual({ expiredCount: 0, expiringSoonCount: 0, pendingRenewals: 0 });
   });
 
   it('are for the owner and branch managers only', async () => {
