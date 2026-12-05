@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 
 // A tiny trend line with no axes, to sit beside a number.
-export default function Sparkline({ data, color = '#C8F83A', className = 'h-12 w-28' }) {
+export default function Sparkline({ data, color = '#96D947', className = 'h-12 w-28' }) {
   const id = `spark-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const points = data.map((v, i) => ({ i, v: Number(v) || 0 }));
   return (

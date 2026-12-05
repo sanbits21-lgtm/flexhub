@@ -35,6 +35,8 @@ const checkin = (t, m, when, extra = {}) => Attendance.create({ tenantId: t.tena
 const wipe = async (t) => {
   for (const M of [Member, Attendance, MemberPayment, ClassSession, ClassType, Booking, PtSession]) await M.deleteMany({ tenantId: t.tenant._id });
 };
+// Joining takes a payment of its own; the money tests start from none.
+const wipeMoney = (t) => MemberPayment.deleteMany({ tenantId: t.tenant._id });
 // A tiny window right after midnight (India time) cannot be tested for "today" cards, because "a minute ago" can still be yesterday.
 const nearMidnight = () => { const p = new Date(Date.now() + 5.5 * 3600e3); const mins = p.getUTCHours() * 60 + p.getUTCMinutes(); return mins < 15 || mins > 1425; };
 
@@ -164,6 +166,65 @@ describe('the cards', () => {
     const r = (await get(A)).body;
     expect(r.kpis.checkins.value).toBe(0);
     expect(JSON.stringify(r)).not.toMatch(/Bravo/);
+  });
+});
+
+describe('money and who needs chasing', () => {
+  beforeEach(async () => { await wipe(A); });
+  const pay = (t, m, amount, over = {}) => MemberPayment.create({ tenantId: t.tenant._id, branchId: t.branch._id, memberId: m._id, amount, status: 'paid', method: 'upi', paidAt: new Date(), invoiceNumber: `INV-OV-${Date.now()}-${(seq += 1)}`, ...over });
+
+  it('revenue this month counts paid money only, and last month only up to the same point', async () => {
+    const m = await member(A, { name: 'Payer' });
+    await wipeMoney(A);
+    const now = new Date();
+    const thisMonth = new Date(now.getTime() - MIN);
+    await pay(A, m, 1500, { paidAt: thisMonth });
+    await pay(A, m, 900, { status: 'pending', paidAt: undefined });
+    await pay(A, m, 400, { status: 'refunded', paidAt: thisMonth });
+    await pay(A, m, 8000, { paidAt: new Date(now.getTime() - 70 * DAY) }); // two months back: in neither number
+    const r = (await get(A)).body.kpis.revenue;
+    if (!nearMidnight()) expect(r.month).toBe(1500);
+    expect(r.previous).toBe(0);
+    expect(r.changePct).toBeNull();
+  });
+
+  it('counts everyone on the books, and lists the latest five paid invoices of this gym only', async () => {
+    const m = await member(A, { name: 'Many Bills' });
+    await member(A, { name: 'Lapsed Long', set: { membershipEnd: new Date(Date.now() - 100 * DAY) } });
+    await wipeMoney(A);
+    for (let i = 1; i <= 7; i += 1) await pay(A, m, i * 100, { paidAt: new Date(Date.now() - (8 - i) * MIN) });
+    await pay(B, await member(B, { name: 'Bravo Payer' }), 5000);
+    const r = (await get(A)).body;
+    expect(r.kpis.totalMembers).toBe(2);
+    expect(r.recentPayments.map((p) => p.amount)).toEqual([700, 600, 500, 400, 300]);
+    expect(r.recentPayments[0]).toMatchObject({ member: 'Many Bills', branch: 'dash-a Main', method: 'upi' });
+    expect(JSON.stringify(r.recentPayments)).not.toMatch(/Bravo/);
+  });
+
+  it('needing action: plans ending soonest, then recently ended, never frozen or far-off ones', async () => {
+    const now = Date.now();
+    await member(A, { name: 'In Five', set: { membershipEnd: new Date(now + 5 * DAY) } });
+    await member(A, { name: 'In Two', set: { membershipEnd: new Date(now + 2 * DAY) } });
+    await member(A, { name: 'Just Ended', set: { membershipEnd: new Date(now - MIN) } });
+    await member(A, { name: 'Far Off', set: { membershipEnd: new Date(now + 40 * DAY) } });
+    await member(A, { name: 'Frozen Soon', set: { membershipEnd: new Date(now + DAY), membershipStatus: 'frozen' } });
+    const rows = (await get(A)).body.renewals;
+    const names = rows.map((x) => x.name);
+    expect(names.slice(0, 2)).toEqual(['In Two', 'In Five']);
+    if (!nearMidnight()) expect(names).toEqual(['In Two', 'In Five', 'Just Ended']);
+    expect(rows[0]).toMatchObject({ branch: 'dash-a Main', whatsappOptOut: false });
+    expect(rows[0].membershipPlanId).toBeTruthy();
+    expect(rows[0].planName).toBeTruthy();
+    expect(rows[0].phone).toBeTruthy();
+  });
+
+  it('keeps room for both kinds, four at most', async () => {
+    const now = Date.now();
+    for (let i = 1; i <= 5; i += 1) await member(A, { name: `Soon ${i}`, set: { membershipEnd: new Date(now + i * DAY) } });
+    for (let i = 1; i <= 5; i += 1) await member(A, { name: `Gone ${i}`, set: { membershipEnd: new Date(now - i * 1000) } });
+    const names = (await get(A)).body.renewals.map((x) => x.name);
+    expect(names).toHaveLength(4);
+    if (!nearMidnight()) expect(names).toEqual(['Soon 1', 'Soon 2', 'Gone 1', 'Gone 2']);
   });
 });
 

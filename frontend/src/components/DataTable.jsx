@@ -18,7 +18,7 @@ export default function DataTable({ columns, rows, rowKey = '_id', embedded = fa
   const colClass = (col) => `${embedded ? 'px-3 py-1.5' : 'px-4 py-2'}${col.hideOnMobile ? ' max-[400px]:hidden' : ''}`;
   const table = (
     <table className="w-full text-sm text-left">
-      <thead className={`${embedded ? 'sticky top-0 bg-gray-50 dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-900/40'} text-gray-500 dark:text-gray-400`}>
+      <thead className={`${embedded ? 'sticky top-0 bg-white dark:bg-gray-800' : 'bg-gray-100/60 dark:bg-gray-900/40'} border-b border-gray-200 text-xs text-gray-500 dark:border-gray-600 dark:text-gray-300`}>
         <tr>
           {shown.map((col) => (
             <th key={col.key} className={`${colClass(col)} font-medium whitespace-nowrap`}>{col.label}</th>
@@ -57,7 +57,7 @@ export default function DataTable({ columns, rows, rowKey = '_id', embedded = fa
           <ColumnPicker prefs={prefs} />
         </div>
       )}
-      <div className="bg-white dark:bg-gray-800 dark:border dark:border-gray-700 rounded-2xl shadow overflow-x-auto">{table}</div>
+      <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-gray-600 dark:bg-gray-800">{table}</div>
     </div>
   );
 }

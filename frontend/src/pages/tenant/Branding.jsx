@@ -116,7 +116,7 @@ export default function Branding() {
           <label htmlFor="b-color" className={labelClass}>Accent colour</label>
           <div className="flex items-center gap-3">
             <input type="color" aria-label="Pick colour" value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : '#C8F83A'} onChange={(e) => setForm({ ...form, color: e.target.value.toUpperCase() })} className="h-11 w-14 rounded-lg bg-transparent" />
-            <input id="b-color" placeholder="#C8F83A" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className={inputClass} />
+            <input id="b-color" placeholder="#96D947" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className={inputClass} />
             {form.color && <button type="button" onClick={() => setForm({ ...form, color: '' })} className="text-sm text-gray-600 dark:text-gray-300 underline whitespace-nowrap">Use default</button>}
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Used for buttons and the selected menu item. Bright colours work best on the dark theme.</p>

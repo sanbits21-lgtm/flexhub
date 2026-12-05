@@ -15,7 +15,7 @@ export function MembershipDonut({ title = 'Membership', icon, active = 0, total 
   const inactive = Math.max(0, total - active);
   const pct = total ? Math.round((active / total) * 100) : 0;
   const { theme } = useTheme();
-  const track = theme === 'dark' ? '#343A48' : '#E4E7EC';
+  const track = theme === 'dark' ? '#343A2C' : '#DEE6CE';
   const chart = useChartColors();
   const rows = [
     { label: 'Active', value: active, color: chart.accent },
@@ -132,7 +132,7 @@ export function SportsActivities({ activities = [], className = '' }) {
 /** The "take your club to the next level" card. Its button opens Billing, where the owner picks a plan and pays. */
 export function UpgradeCard({ daysLeft, className = '' }) {
   return (
-    <section className={`relative flex h-80 flex-col justify-between overflow-hidden rounded-3xl border border-gray-200/80 bg-white p-5 shadow-sm dark:border-white/5 dark:bg-gray-800/80 ${className}`}>
+    <section className={`relative flex h-80 flex-col justify-between overflow-hidden rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-600 dark:bg-gray-800 ${className}`}>
       <div aria-hidden="true" className="absolute inset-0 bg-contain bg-bottom bg-no-repeat opacity-80" style={{ backgroundImage: "url('/images/hero-dumbbell.svg')" }} />
       <div className="relative">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-green-700 dark:text-accent"><Sparkles className="h-4 w-4" aria-hidden="true" /> {daysLeft} day{daysLeft === 1 ? '' : 's'} left in your trial</p>

@@ -69,5 +69,5 @@ export default function PlatformDashboardView({ data }) {
     ) },
   ];
 
-  return <DashboardFrame title="Platform overview" layoutId="platform" kpis={kpis} tiles={tiles} />;
+  return <DashboardFrame title="Platform overview" subtitle="Every gym on FitzyClub: plans, billing and recent activity." layoutId="platform" kpis={kpis} tiles={tiles} />;
 }

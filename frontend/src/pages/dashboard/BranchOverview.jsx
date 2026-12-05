@@ -1,97 +1,161 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
-  AlertTriangle, ArrowRight, BarChart3, Bell, CalendarCheck, Clock, CreditCard, Dumbbell, Megaphone, MessageCircle, QrCode, RefreshCw, UserPlus, Users, Wrench, IndianRupee } from 'lucide-react';
+  AlertTriangle, BarChart3, Building2, CalendarCheck, Clock, CreditCard, IndianRupee, Megaphone, MessageCircle, QrCode, RefreshCw, UserPlus, Users, Wrench,
+} from 'lucide-react';
 import { dashboardAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useBrand } from '../../context/BrandContext';
 import { useFeature } from '../../hooks/useFeature';
 import { useTheme } from '../../context/ThemeContext';
 import { useChartColors } from '../../utils/chartColors';
-import StatCard from '../../components/StatCard';
+import { CHART_INK } from '../../utils/chartInk';
+import { renewalMessage } from '../../utils/renewalReminder';
+import { whatsappLink } from '../../utils/welcomeCard';
+import DashboardHeading, { todayText } from '../../components/DashboardHeading';
 import MemberPhoto from '../../components/MemberPhoto';
+import RenewMembershipModal from '../../components/RenewMembershipModal';
+import StatCard from '../../components/StatCard';
+import { button, card, heading, inner, muted, pill, primaryButton, surface, textLink } from '../../components/ui';
 
-// The branch dashboard: a greeting, five key numbers, how busy the gym is, today's classes, who just came in, what needs attention,
-// shortcuts, how each branch is doing, and which trainers are free. Every number comes from one call (GET /api/dashboard/overview);
-// how each is worked out is written beside that endpoint (backend/controllers/dashboardOverviewController.js).
+// The owner's and branch manager's dashboard: four key numbers, how the gym is performing, today's schedule, the latest money and
+// visitors, how the branches compare and who needs chasing. The numbers come from one call (GET /api/dashboard/overview); how each is
+// worked out is written beside that endpoint (backend/controllers/dashboardOverviewController.js). The revenue chart asks
+// GET /api/dashboard/revenue, only when it is opened.
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+const count = (n) => Number(n || 0).toLocaleString('en-IN');
 const clock = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
-const card = 'rounded-3xl border border-gray-100 bg-white p-4 shadow-[0_8px_28px_-14px_rgba(30,41,59,0.16)] dark:border-white/5 dark:bg-gray-800/80 sm:p-5';
-const title = 'flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-gray-100';
-const link = 'inline-flex items-center gap-1 text-sm font-medium text-accent-strong hover:underline dark:text-accent';
-const muted = 'text-xs text-gray-500 dark:text-gray-400';
-
-const INK = {
-  light: { muted: '#7A8499', grid: '#E3E6EC', tooltip: '#FFFFFF', border: '#DDE1E8' },
-  dark: { muted: '#A3ABBC', grid: '#242935', tooltip: '#1A1E26', border: '#2C3340' },
-};
+const signed = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}%`;
+const METHOD = { cash: 'Cash', card: 'Card', upi: 'UPI', netbanking: 'Net banking', other: 'Other' };
+const DAY = 86400000;
 
 const hourLabel = (h) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}`;
 const dayLabel = (iso, long) => { const d = new Date(`${iso}T12:00:00`); return long ? d.toLocaleDateString([], { weekday: 'short', day: 'numeric' }) : String(d.getDate()); };
 
-// ---------- cards ----------
+const Empty = ({ children }) => <p className={`${muted} py-6 text-center`}>{children}</p>;
 
-function Pill({ tone = 'gray', children }) {
-  const tones = {
-    green: 'bg-[#E3F9ED] text-accent-strong dark:bg-accent/15 dark:text-accent',
-    amber: 'bg-[#FDEFCB] text-amber-700 dark:bg-amber-400/15 dark:text-amber-300',
-    red: 'bg-[#FFEFED] text-red-600 dark:bg-red-400/15 dark:text-red-300',
-    indigo: 'bg-[#EAE2FE] text-violet-700 dark:bg-[#A596FF]/15 dark:text-[#C9BFFF]',
-    gray: 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300',
-  };
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>;
+function CardHeader({ title, subtitle, to, linkText, children }) {
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <div className="min-w-0">
+        <h2 className={heading}>{title}</h2>
+        {subtitle && <p className={muted}>{subtitle}</p>}
+      </div>
+      {to && <Link to={to} className={textLink}>{linkText} →</Link>}
+      {children}
+    </header>
+  );
 }
 
-function AttendanceTrend({ data }) {
+// ---------- performance chart ----------
+
+function Segmented({ label, options, value, onChange, solid = false }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex gap-1 rounded-lg border border-gray-200 bg-gray-100 p-1 dark:border-gray-600 dark:bg-gray-700/50">
+      {options.map(([key, text]) => {
+        const on = value === key;
+        const active = solid ? 'bg-accent-strong text-white dark:bg-accent dark:text-accent-ink' : 'bg-white text-gray-900 shadow-sm dark:bg-gray-600 dark:text-gray-100';
+        return <button key={key} type="button" aria-pressed={on} onClick={() => onChange(key)} className={`rounded-md px-3 py-1 text-xs font-medium ${on ? active : 'text-gray-500 dark:text-gray-300'}`}>{text}</button>;
+      })}
+    </div>
+  );
+}
+
+function attendancePoints(data, range) {
+  if (range !== 'today') return (range === 'week' ? data.week : data.month).map((d) => ({ label: dayLabel(d.date, range === 'week'), value: d.count }));
+  const used = data.today.map((h) => h.count);
+  const any = used.some((n) => n > 0);
+  const first = used.findIndex((n) => n > 0);
+  const last = used.length - 1 - [...used].reverse().findIndex((n) => n > 0);
+  const from = any ? Math.min(Math.max(0, first - 1), 6) : 6; // from the morning, earlier only if someone came earlier
+  const to = any ? Math.max(Math.min(23, last + 1), 21) : 21;
+  return data.today.filter((h) => h.hour >= from && h.hour <= to).map((h) => ({ label: hourLabel(h.hour), value: h.count }));
+}
+
+function useRevenue(open, range, date, branchId, stamp) {
+  const [state, setState] = useState({ data: null, error: '' });
+  const view = range === 'today' ? 'day' : range;
+  useEffect(() => {
+    if (!open) return undefined;
+    let current = true;
+    dashboardAPI.revenue({ view, ...(date ? { date } : {}), ...(branchId ? { branchId } : {}) })
+      .then((r) => current && setState({ data: r.data, error: '' }))
+      .catch((e) => current && setState({ data: null, error: e.response?.data?.message || 'Could not load the revenue.' }));
+    return () => { current = false; };
+  }, [open, view, date, branchId, stamp]);
+  // The answer for a range just left must not be drawn as the new one.
+  return { data: state.data?.view === view ? state.data : null, error: state.error };
+}
+
+function Performance({ attendance, isToday, date, branchId, stamp }) {
+  const [metric, setMetric] = useState('attendance');
   const [range, setRange] = useState('today');
   const { theme } = useTheme();
-  const ink = INK[theme];
+  const ink = CHART_INK[theme];
   const chart = useChartColors();
-  const points = useMemo(() => {
-    if (range === 'today') {
-      const used = data.today.map((h) => h.count);
-      const first = Math.max(0, used.findIndex((n) => n > 0) - 1);
-      const last = Math.min(23, used.length - 1 - [...used].reverse().findIndex((n) => n > 0) + 1);
-      const from = used.some((n) => n > 0) ? Math.min(first, 5) : 5; // always show from the morning, earlier only if someone came earlier
-      const to = used.some((n) => n > 0) ? Math.max(last, 21) : 21;
-      return data.today.filter((h) => h.hour >= from && h.hour <= to).map((h) => ({ label: hourLabel(h.hour), count: h.count }));
-    }
-    const rows = range === 'week' ? data.week : data.month;
-    return rows.map((d) => ({ label: dayLabel(d.date, range === 'week'), count: d.count }));
-  }, [data, range]);
-  const total = points.reduce((n, p) => n + p.count, 0);
-  const peak = points.reduce((b, p) => (p.count > b.count ? p : b), { count: 0 });
+  const money = metric === 'revenue';
+  const revenue = useRevenue(money, range, date, branchId, stamp);
+  const visits = useMemo(() => attendancePoints(attendance, range), [attendance, range]);
+
+  // A single day of money has no line to draw: it is shown by how it was paid.
+  const byMethod = money && range === 'today';
+  const points = !money ? visits
+    : !revenue.data ? []
+      : byMethod ? revenue.data.byMethod.map((m) => ({ label: METHOD[m.method] || m.method, value: m.amount }))
+        : revenue.data.days.filter((d) => !d.future).map((d) => ({ label: dayLabel(d.date, range === 'week'), value: d.amount }));
+  const empty = !points.some((p) => p.value > 0);
+
+  let summary = '';
+  if (!money) {
+    const peak = visits.reduce((best, p) => (p.value > best.value ? p : best), { value: 0 });
+    summary = peak.value ? `Peak: ${peak.value} check-in${peak.value === 1 ? '' : 's'} ${range === 'today' ? 'at' : 'on'} ${peak.label}` : 'No check-ins to show';
+  } else if (revenue.data) {
+    const change = revenue.data.changePct;
+    summary = `${inr(revenue.data.total)} collected${change === null ? '' : ` (${signed(change)} vs the ${revenue.data.view} before)`}`;
+  }
+
+  const axis = { tick: { fill: ink.muted, fontSize: 11 }, axisLine: false, tickLine: false };
+  const tooltip = <Tooltip cursor={{ fill: ink.cursor, stroke: ink.grid }} contentStyle={{ background: ink.tooltip, border: `1px solid ${ink.border}`, borderRadius: 8, fontSize: 12 }} formatter={(v) => [money ? inr(v) : `${v} check-in${v === 1 ? '' : 's'}`, '']} separator="" />;
+  const yAxis = <YAxis {...axis} width={44} allowDecimals={false} tickFormatter={(v) => (money ? `₹${new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(v)}` : v)} />;
+
   return (
-    <section className={`${card} flex flex-col`} aria-label="Attendance trend">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className={title}><BarChart3 className="h-5 w-5 text-accent-strong dark:text-accent" aria-hidden="true" />Attendance trend</h3>
-        <div role="group" aria-label="Range" className="inline-flex rounded-full bg-gray-100 p-1 dark:bg-white/10">
-          {[['today', 'Today'], ['week', 'Week'], ['month', 'Month']].map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)} className={`rounded-full px-3.5 py-1 text-sm font-medium transition ${range === k ? 'bg-accent-strong text-white shadow dark:bg-accent dark:text-accent-ink' : 'text-gray-600 dark:text-gray-300'}`}>{l}</button>
-          ))}
+    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Performance">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented label="Performance metric" solid options={[['attendance', 'Attendance'], ['revenue', 'Revenue']]} value={metric} onChange={setMetric} />
+          <p className="text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100">{summary}</p>
         </div>
+        <Segmented label="Range" options={[['today', isToday ? 'Today' : 'Day'], ['week', 'Week'], ['month', 'Month']]} value={range} onChange={setRange} />
       </header>
-      <p className={`${muted} mt-1`}>{total} check-in{total === 1 ? '' : 's'}{peak.count ? ` · busiest: ${peak.label} (${peak.count})` : ''}</p>
-      <div className="mt-2 h-60 min-h-0">
-        {total === 0 ? (
-          <div className="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400">No check-ins {range === 'today' ? 'yet today' : 'in this period'}.</div>
-        ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="att-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor={chart.accent} stopOpacity={chart.dark ? 0.35 : 0.22} />
-                  <stop offset="1" stopColor={chart.accent} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} stroke={ink.grid} />
-              <XAxis dataKey="label" tick={{ fill: ink.muted, fontSize: 12 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={18} />
-              <YAxis tick={{ fill: ink.muted, fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} width={32} />
-              <Tooltip contentStyle={{ background: ink.tooltip, border: `1px solid ${ink.border}`, borderRadius: 12, fontSize: 12 }} formatter={(v) => [`${v} check-in${v === 1 ? '' : 's'}`, '']} separator="" />
-              <Area type="monotone" dataKey="count" stroke={chart.accent} strokeWidth={2.5} fill="url(#att-fill)" dot={{ r: 3, fill: chart.accent, stroke: chart.dotRing, strokeWidth: 1 }} activeDot={{ r: 5 }} isAnimationActive={false} />
-            </AreaChart>
+      <div className="min-h-[13rem] flex-1">
+        {money && !revenue.data ? <Empty>{revenue.error || 'Loading...'}</Empty> : empty ? <Empty>{money ? 'Nothing collected in this period.' : `No check-ins ${range === 'today' && isToday ? 'yet today' : 'in this period'}.`}</Empty> : (
+          <ResponsiveContainer width="100%" height="100%" minHeight={208}>
+            {byMethod ? (
+              <BarChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke={ink.grid} strokeDasharray="3 3" />
+                <XAxis dataKey="label" {...axis} />
+                {yAxis}
+                {tooltip}
+                <Bar dataKey="value" fill={chart.accent} radius={[4, 4, 0, 0]} maxBarSize={56} isAnimationActive={false} />
+              </BarChart>
+            ) : (
+              <AreaChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="perf-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor={chart.accent} stopOpacity={0.28} />
+                    <stop offset="1" stopColor={chart.accent} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke={ink.grid} strokeDasharray="3 3" />
+                <XAxis dataKey="label" {...axis} interval="preserveStartEnd" minTickGap={18} />
+                {yAxis}
+                {tooltip}
+                <Area type="linear" dataKey="value" stroke={chart.accent} strokeWidth={2.5} fill="url(#perf-fill)" dot={false} activeDot={{ r: 5, fill: chart.accent, stroke: chart.dotRing, strokeWidth: 2 }} isAnimationActive={false} />
+              </AreaChart>
+            )}
           </ResponsiveContainer>
         )}
       </div>
@@ -99,29 +163,26 @@ function AttendanceTrend({ data }) {
   );
 }
 
-const CLASS_TONE = { 'in-progress': ['green', 'In progress'], upcoming: ['indigo', 'Upcoming'], completed: ['gray', 'Finished'], cancelled: ['red', 'Cancelled'] };
+// ---------- the other cards ----------
 
-function ClassSchedule({ classes, enabled }) {
+const CLASS_TONE = { 'in-progress': ['accent', 'In progress'], upcoming: ['gray', 'Upcoming'], completed: ['gray', 'Finished'], cancelled: ['red', 'Cancelled'] };
+
+function Schedule({ classes, enabled, isToday }) {
   return (
-    <section className={`${card} flex flex-col`} aria-label="Today's class schedule">
-      <header className="flex items-center justify-between gap-2">
-        <h3 className={title}><CalendarCheck className="h-5 w-5 text-accent-strong dark:text-accent" aria-hidden="true" />Class schedule</h3>
-      </header>
-      <div className="mt-3 flex-1 space-y-3 overflow-y-auto" style={{ maxHeight: 320 }}>
-        {!enabled ? <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Classes are switched off for your gym.</p>
-          : classes.length === 0 ? <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No classes scheduled for this day.</p>
+    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Class schedule">
+      <CardHeader title={isToday ? "Today's schedule" : 'Schedule'} />
+      <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+        {!enabled ? <Empty>Classes are switched off for your gym.</Empty>
+          : classes.length === 0 ? <Empty>No classes scheduled for this day.</Empty>
             : classes.map((c) => {
               const [tone, label] = CLASS_TONE[c.status] || CLASS_TONE.upcoming;
-              const full = c.capacity ? c.booked >= c.capacity : false;
               return (
-                <div key={c.id} className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EAE2FE] text-violet-600 dark:bg-[#A596FF]/15 dark:text-[#C9BFFF]"><Dumbbell className="h-5 w-5" aria-hidden="true" /></span>
-                  <div className="min-w-0 flex-1">
-                    <p className={muted}>{clock(c.startAt)} – {clock(c.endAt)}</p>
+                <div key={c.id} className={`${inner} flex items-center justify-between gap-2 p-2.5`}>
+                  <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{c.name}</p>
-                    <p className={`${muted} truncate`}>{[c.room, c.trainer].filter(Boolean).join(' · ') || ' '}{c.capacity ? ` · ${c.booked}/${c.capacity} booked${full ? ' (full)' : ''}` : ''}</p>
+                    <p className={`${muted} truncate tabular-nums`}>{[clock(c.startAt), c.room, c.trainer, c.capacity ? `${c.booked}/${c.capacity}` : ''].filter(Boolean).join(' · ')}</p>
                   </div>
-                  <Pill tone={tone}>{label}</Pill>
+                  <span className={pill(tone)}>{label}</span>
                 </div>
               );
             })}
@@ -130,28 +191,61 @@ function ClassSchedule({ classes, enabled }) {
   );
 }
 
-const BADGE = { member: ['green', 'Member'], expiring: ['amber', 'Expiring'], expired: ['red', 'Expired'], frozen: ['gray', 'Frozen'] };
+function Collections({ payments, showBranch }) {
+  const cell = 'py-2.5 pr-3';
+  return (
+    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Recent collections">
+      <CardHeader title="Recent collections" subtitle={showBranch ? 'Latest paid invoices across your branches' : 'Latest paid invoices'}>
+        <Link to="/payments" className={button}>Record payment</Link>
+      </CardHeader>
+      {payments.length === 0 ? <Empty>No payments yet.</Empty> : (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-600 dark:text-gray-300">
+                {['Invoice', 'Member', ...(showBranch ? ['Branch'] : []), 'Amount', 'Method'].map((h) => <th key={h} className="py-2 pr-3 font-medium">{h}</th>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 dark:divide-gray-600">
+              {payments.map((p) => (
+                <tr key={p.id}>
+                  <td className={`${cell} whitespace-nowrap font-mono text-xs text-gray-500 dark:text-gray-300`}>{p.invoiceNumber}</td>
+                  <td className={`${cell} font-medium text-gray-900 dark:text-gray-100`}>{p.member || '—'}</td>
+                  {showBranch && <td className={`${cell} text-gray-500 dark:text-gray-300`}>{p.branch || '—'}</td>}
+                  <td className={`${cell} tabular-nums text-gray-900 dark:text-gray-100`}>{inr(p.amount)}</td>
+                  <td className="py-2.5"><span className={pill('accent')}>{METHOD[p.method] || p.method}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const BADGE = { member: ['accent', 'Member'], expiring: ['amber', 'Expiring'], expired: ['red', 'Expired'], frozen: ['gray', 'Frozen'] };
 
 function LiveFeed({ feed, isToday, enabled }) {
   return (
-    <section className={`${card} flex flex-col`} aria-label="Live attendance feed">
+    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Live attendance feed">
       <header className="flex items-center justify-between gap-2">
-        <h3 className={title}><span className={`h-2.5 w-2.5 rounded-full ${isToday ? 'bg-green-500' : 'bg-gray-300'}`} aria-hidden="true" />{isToday ? 'Live attendance' : 'Attendance'}</h3>
-        <Link to="/attendance" className={link}>View all <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+        <h2 className={`${heading} flex items-center gap-2`}><span className={`h-2 w-2 rounded-full ${isToday ? 'bg-green-600' : 'bg-gray-400'}`} aria-hidden="true" />{isToday ? 'Live attendance' : 'Attendance'}</h2>
+        <Link to="/attendance" className={textLink}>View all →</Link>
       </header>
-      <ul className="mt-3 space-y-3">
-        {!enabled ? <li className="py-4 text-center text-sm text-gray-500 dark:text-gray-400">Attendance is switched off for your gym.</li>
-          : feed.length === 0 ? <li className="py-4 text-center text-sm text-gray-500 dark:text-gray-400">No check-ins {isToday ? 'yet today' : 'on this day'}.</li>
+      <ul className="max-h-72 divide-y divide-gray-200 overflow-y-auto dark:divide-gray-600">
+        {!enabled ? <li><Empty>Attendance is switched off for your gym.</Empty></li>
+          : feed.length === 0 ? <li><Empty>No check-ins {isToday ? 'yet today' : 'on this day'}.</Empty></li>
             : feed.map((f) => {
               const [tone, label] = BADGE[f.badge] || BADGE.member;
               return (
-                <li key={f.id} className="flex items-center gap-3">
-                  <MemberPhoto member={{ _id: f.memberId, name: f.name, photoUrl: f.hasPhoto ? 'yes' : '' }} size={40} />
+                <li key={f.id} className="flex items-center gap-3 py-2">
+                  <MemberPhoto member={{ _id: f.memberId, name: f.name, photoUrl: f.hasPhoto ? 'yes' : '' }} size={36} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{f.name}</p>
-                    <p className={muted}>{f.checkOutAt ? `Checked out · ${clock(f.checkOutAt)}` : `Checked in · ${clock(f.checkInAt)}`}</p>
+                    <p className={`${muted} tabular-nums`}>{f.checkOutAt ? `Checked out · ${clock(f.checkOutAt)}` : `Checked in · ${clock(f.checkInAt)}`}</p>
                   </div>
-                  <Pill tone={tone}>{label}</Pill>
+                  <span className={pill(tone)}>{label}</span>
                 </li>
               );
             })}
@@ -160,31 +254,23 @@ function LiveFeed({ feed, isToday, enabled }) {
   );
 }
 
-function Alerts({ alerts, modules }) {
-  const rows = [
-    { n: alerts.renewalsToConfirm, tone: 'indigo', icon: IndianRupee, text: (n) => `${n} renewal payment${n === 1 ? '' : 's'} to confirm`, sub: 'Paid from the member app', to: '/renewals', action: 'Check' },
-    { n: alerts.expiredThisMonth, tone: 'red', icon: AlertTriangle, text: (n) => `${n} membership${n === 1 ? '' : 's'} expired`, sub: 'This month', to: '/members?status=expired', action: 'Take action' },
-    { n: alerts.renewalsDue, tone: 'amber', icon: Clock, text: (n) => `${n} renewal${n === 1 ? '' : 's'} due`, sub: 'Next 7 days', to: '/members?expiring=7', action: 'Review' },
-    { n: alerts.pendingOverdue, tone: 'indigo', icon: CreditCard, text: (n) => `${n} pending payment${n === 1 ? '' : 's'} overdue`, sub: alerts.pendingOverdueAmount ? inr(alerts.pendingOverdueAmount) : 'Overdue', to: '/payments', action: 'Collect' },
-    ...(modules.equipment ? [{ n: alerts.maintenanceDue, tone: 'gray', icon: Wrench, text: (n) => `${n} equipment service${n === 1 ? '' : 's'} due`, sub: 'Maintenance', to: '/equipment', action: 'View' }] : []),
-  ].filter((r) => r.n > 0);
-  const total = rows.reduce((n, r) => n + r.n, 0);
-  const iconTone = { red: 'bg-[#FFEFED] text-red-500', amber: 'bg-[#FDEFCB] text-amber-600', indigo: 'bg-[#EAE2FE] text-violet-600', gray: 'bg-gray-100 text-gray-600' };
+function BranchPerformance({ rows, selected, canManage }) {
   return (
-    <section className={`${card} flex flex-col`} aria-label="Membership alerts">
-      <header className="flex items-center justify-between gap-2">
-        <h3 className={title}><Bell className="h-5 w-5 text-red-500" aria-hidden="true" />Membership alerts{total > 0 && <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">{rows.length}</span>}</h3>
-        <Link to="/members" className={link}>View all <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-      </header>
-      <ul className="mt-3 space-y-3">
-        {rows.length === 0 ? <li className="py-4 text-center text-sm text-gray-500 dark:text-gray-400">All clear. Nothing needs attention.</li> : rows.map((r) => (
-          <li key={r.to} className="flex items-center gap-3">
-            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${iconTone[r.tone]} dark:bg-white/10`}><r.icon className="h-5 w-5" aria-hidden="true" /></span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{r.text(r.n)}</p>
-              <p className={muted}>{r.sub}</p>
+    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Branch performance">
+      <CardHeader title="Branch performance" subtitle="Active members who came in the last 30 days" to={canManage ? '/branches' : ''} linkText="Manage" />
+      <ul className="flex flex-col gap-3">
+        {rows.length === 0 ? <li><Empty>No branches yet.</Empty></li> : rows.map((b) => (
+          <li key={b.branchId} className="flex flex-col gap-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={`truncate text-[13px] ${selected === b.branchId ? 'font-semibold text-accent-strong dark:text-accent' : 'text-gray-900 dark:text-gray-100'}`}>{b.name} <span className="text-gray-500 dark:text-gray-300">({b.activeMembers} active)</span></span>
+              <span className="shrink-0 text-xs font-medium tabular-nums text-accent-strong dark:text-accent">
+                {b.engagementPct}%
+                {b.deltaPct !== 0 && <span className={`ml-1 ${b.deltaPct > 0 ? '' : 'text-red-600 dark:text-red-400'}`}>{b.deltaPct > 0 ? '↑' : '↓'}{Math.abs(b.deltaPct)}</span>}
+              </span>
             </div>
-            <Link to={r.to} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-accent-strong hover:bg-gray-200 dark:bg-white/10 dark:text-accent">{r.action} →</Link>
+            <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700" role="progressbar" aria-valuenow={b.engagementPct} aria-valuemin={0} aria-valuemax={100} aria-label={`${b.name} engagement`}>
+              <div className="h-full rounded-full bg-accent-strong dark:bg-accent" style={{ width: `${Math.max(2, b.engagementPct)}%` }} />
+            </div>
           </li>
         ))}
       </ul>
@@ -192,51 +278,68 @@ function Alerts({ alerts, modules }) {
   );
 }
 
-function QuickActions({ qr, remind, announcements }) {
-  const actions = [
-    { label: 'Register Member', to: '/members?add=1', icon: UserPlus },
-    { label: 'Collect Payment', to: '/payments', icon: CreditCard },
-    { label: 'Check-in', to: qr ? '/scan' : '/attendance', icon: QrCode },
-    { label: 'Renew Membership', to: '/members?expiring=30', icon: RefreshCw },
-    remind ? { label: 'WhatsApp reminders', to: '/members?remind=1', icon: MessageCircle } : { label: 'Reports', to: '/reports', icon: BarChart3 },
-    announcements ? { label: 'Announcement', to: '/announcements', icon: Megaphone } : { label: 'Members', to: '/members', icon: Users },
-  ];
+const standing = (end) => {
+  const left = new Date(end).getTime() - Date.now();
+  if (left >= 0) return { ended: false, text: `${Math.max(1, Math.ceil(left / DAY))}d left` };
+  const ago = Math.floor(-left / DAY);
+  return { ended: true, text: ago ? `Expired ${ago}d` : 'Expired today' };
+};
+
+function NeedingAction({ rows, urgent, gym, canRemind, showBranch, onRenew }) {
   return (
-    <section className={card} aria-label="Quick actions">
-      <h3 className={title}>⚡ Quick actions</h3>
-      <div className="mt-3 grid grid-cols-3 gap-3">
-        {actions.map((a) => (
-          <Link key={a.label} to={a.to} className="flex flex-col items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50 px-1.5 py-4 text-center text-xs font-medium text-gray-800 transition hover:border-accent-strong/50 hover:bg-accent-strong/5 dark:border-white/5 dark:bg-white/5 dark:text-gray-100">
-            <a.icon className="h-6 w-6 text-accent-strong dark:text-accent" aria-hidden="true" />
-            {a.label}
-          </Link>
-        ))}
-      </div>
+    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Memberships needing action">
+      <CardHeader title="Memberships needing action" subtitle="Follow up directly so they do not drift away">
+        <div className="flex items-center gap-3">
+          {urgent > 0 && <span className={pill('red')}>{urgent} urgent</span>}
+          <Link to="/members?expiring=7" className={textLink}>View all →</Link>
+        </div>
+      </CardHeader>
+      {rows.length === 0 ? <Empty>All clear. No plans are ending or recently ended.</Empty> : (
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {rows.map((m) => {
+            const s = standing(m.membershipEnd);
+            const remind = !s.ended && canRemind && !m.whatsappOptOut ? whatsappLink(m.phone, renewalMessage({ name: m.name, gym, planName: m.planName, endsOn: m.membershipEnd })) : null;
+            return (
+              <li key={m._id} className={`${inner} flex min-w-0 flex-col gap-2 p-3`}>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{m.name}</p>
+                  <span className={pill(s.ended ? 'red' : 'accent')}>{s.text}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate font-mono text-xs tabular-nums text-gray-500 dark:text-gray-300">{[m.phone, showBranch ? m.branch : ''].filter(Boolean).join(' · ')}</p>
+                  {remind
+                    ? <a href={remind} target="_blank" rel="noreferrer" className={button} aria-label={`Remind ${m.name} on WhatsApp`}>Remind</a>
+                    : <button type="button" onClick={() => onRenew(m)} className={s.ended ? primaryButton : button} aria-label={`Renew ${m.name}`}>Renew</button>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }
 
-function BranchPerformance({ rows, selected }) {
+function Alerts({ alerts, modules }) {
+  const rows = [
+    { n: alerts.renewalsToConfirm, icon: IndianRupee, text: (n) => `${n} renewal payment${n === 1 ? '' : 's'} to confirm`, sub: 'Paid from the member app', to: '/renewals', action: 'Check' },
+    { n: alerts.expiredThisMonth, icon: AlertTriangle, text: (n) => `${n} membership${n === 1 ? '' : 's'} expired`, sub: 'This month', to: '/members?status=expired', action: 'Take action' },
+    { n: alerts.renewalsDue, icon: Clock, text: (n) => `${n} renewal${n === 1 ? '' : 's'} due`, sub: 'Next 7 days', to: '/members?expiring=7', action: 'Review' },
+    { n: alerts.pendingOverdue, icon: CreditCard, text: (n) => `${n} pending payment${n === 1 ? '' : 's'} overdue`, sub: alerts.pendingOverdueAmount ? inr(alerts.pendingOverdueAmount) : 'Overdue', to: '/payments', action: 'Collect' },
+    ...(modules.equipment ? [{ n: alerts.maintenanceDue, icon: Wrench, text: (n) => `${n} equipment service${n === 1 ? '' : 's'} due`, sub: 'Maintenance', to: '/equipment', action: 'View' }] : []),
+  ].filter((r) => r.n > 0);
   return (
-    <section className={card} aria-label="Branch performance">
-      <header className="flex items-center justify-between gap-2">
-        <h3 className={title}><BarChart3 className="h-5 w-5 text-accent-strong dark:text-accent" aria-hidden="true" />Branch performance</h3>
-        <Link to="/reports" className={link}>View report <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-      </header>
-      <p className={`${muted} mt-1`}>Share of active members who came in the last 30 days.</p>
-      <ul className="mt-3 space-y-4">
-        {rows.length === 0 ? <li className="py-4 text-center text-sm text-gray-500 dark:text-gray-400">No branches yet.</li> : rows.map((b) => (
-          <li key={b.branchId}>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className={`truncate text-sm font-semibold ${selected === b.branchId ? 'text-accent-strong dark:text-accent' : 'text-gray-900 dark:text-gray-100'}`}>{b.name}</span>
-              <span className="text-sm font-bold text-gray-900 dark:text-white">{b.engagementPct}%
-                {b.deltaPct !== 0 && <span className={`ml-1 text-xs font-semibold ${b.deltaPct > 0 ? 'text-accent-strong dark:text-accent' : 'text-red-500'}`}>{b.deltaPct > 0 ? '↑' : '↓'} {Math.abs(b.deltaPct)}%</span>}
-              </span>
+    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Alerts">
+      <CardHeader title="Alerts">{rows.length > 0 && <span className={pill('red')}>{rows.length}</span>}</CardHeader>
+      <ul className="flex flex-col gap-2">
+        {rows.length === 0 ? <li><Empty>All clear. Nothing needs attention.</Empty></li> : rows.map((r) => (
+          <li key={r.to} className={`${inner} flex items-center gap-3 p-2.5`}>
+            <r.icon className="h-5 w-5 shrink-0 text-accent-strong dark:text-accent" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{r.text(r.n)}</p>
+              <p className={muted}>{r.sub}</p>
             </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10" role="progressbar" aria-valuenow={b.engagementPct} aria-valuemin={0} aria-valuemax={100} aria-label={`${b.name} engagement`}>
-              <div className="h-full rounded-full bg-accent-strong dark:bg-accent" style={{ width: `${Math.max(2, b.engagementPct)}%` }} />
-            </div>
-            <p className={`${muted} mt-1`}>{b.activeMembers} active member{b.activeMembers === 1 ? '' : 's'}</p>
+            <Link to={r.to} className={button}>{r.action}</Link>
           </li>
         ))}
       </ul>
@@ -246,20 +349,17 @@ function BranchPerformance({ rows, selected }) {
 
 function Trainers({ trainers, isToday }) {
   return (
-    <section className={card} aria-label="Trainer availability">
-      <header className="flex items-center justify-between gap-2">
-        <h3 className={title}><Users className="h-5 w-5 text-accent-strong dark:text-accent" aria-hidden="true" />Trainer availability</h3>
-        <Link to="/trainers" className={link}>View all <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-      </header>
-      <ul className="mt-3 space-y-3">
-        {trainers.length === 0 ? <li className="py-4 text-center text-sm text-gray-500 dark:text-gray-400">No trainers yet.</li> : trainers.slice(0, 6).map((t) => (
-          <li key={t.id} className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EAE2FE] text-sm font-bold text-violet-700 dark:bg-[#A596FF]/15 dark:text-[#C9BFFF]">{t.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
+    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Trainer availability">
+      <CardHeader title="Trainer availability" to="/trainers" linkText="View all" />
+      <ul className="divide-y divide-gray-200 dark:divide-gray-600">
+        {trainers.length === 0 ? <li><Empty>No trainers yet.</Empty></li> : trainers.slice(0, 5).map((t) => (
+          <li key={t.id} className="flex items-center gap-3 py-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-100">{t.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{t.name}</p>
               <p className={`${muted} truncate`}>{t.status === 'in-session' && t.busyUntil ? `Busy until ${clock(t.busyUntil)}` : t.nextAt ? `Next at ${clock(t.nextAt)}` : t.specialization || 'Trainer'}</p>
             </div>
-            {isToday ? <Pill tone={t.status === 'in-session' ? 'amber' : 'green'}>{t.status === 'in-session' ? 'In session' : 'Available'}</Pill> : <Pill>{t.sessionsToday} session{t.sessionsToday === 1 ? '' : 's'}</Pill>}
+            {isToday ? <span className={pill(t.status === 'in-session' ? 'gray' : 'accent')}>{t.status === 'in-session' ? 'In session' : 'Available'}</span> : <span className={pill('gray')}>{t.sessionsToday} session{t.sessionsToday === 1 ? '' : 's'}</span>}
           </li>
         ))}
       </ul>
@@ -267,15 +367,50 @@ function Trainers({ trainers, isToday }) {
   );
 }
 
-function InsightsBanner() {
+function QuickActions({ qr, remind, announcements }) {
+  const actions = [
+    { label: 'Register member', to: '/members?add=1', icon: UserPlus },
+    { label: 'Collect payment', to: '/payments', icon: CreditCard },
+    { label: 'Check-in', to: qr ? '/scan' : '/attendance', icon: QrCode },
+    { label: 'Renew membership', to: '/members?expiring=30', icon: RefreshCw },
+    remind ? { label: 'WhatsApp reminders', to: '/members?remind=1', icon: MessageCircle } : { label: 'Attendance', to: '/attendance', icon: CalendarCheck },
+    announcements ? { label: 'Announcement', to: '/announcements', icon: Megaphone } : { label: 'Members', to: '/members', icon: Users },
+  ];
   return (
-    <section className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#2B1F8F] via-[#4B3AC4] to-[#6C5CE7] p-5 text-white shadow-[0_8px_28px_-14px_rgba(75,58,196,0.6)]" aria-label="Insights">
-      <div>
-        <p className="text-lg font-extrabold leading-snug">Keep your members strong &amp; engaged</p>
-        <p className="mt-1 text-sm text-white/80">See who is slipping away and who is thriving.</p>
+    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Quick actions">
+      <CardHeader title="Quick actions" />
+      <div className="grid grid-cols-3 gap-2">
+        {actions.map((a) => (
+          <Link key={a.label} to={a.to} className={`${inner} flex flex-col items-center gap-2 px-1.5 py-3 text-center text-xs font-medium text-gray-900 transition hover:border-accent-strong dark:text-gray-100 dark:hover:border-accent`}>
+            <a.icon className="h-5 w-5 text-accent-strong dark:text-accent" aria-hidden="true" />
+            {a.label}
+          </Link>
+        ))}
       </div>
-      <Link to="/reports" className="inline-flex w-fit items-center gap-1 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#3B2FB0]">View insights <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
     </section>
+  );
+}
+
+// ---------- the branch switcher, in the top bar on wide screens ----------
+
+function BranchSwitcher({ branches, value, onChange }) {
+  const [slot, setSlot] = useState(null);
+  useEffect(() => { setSlot(document.getElementById('topbar-branch')); }, []);
+  const picker = (
+    <label className={`${surface} inline-flex items-center gap-2 !rounded-lg px-3 py-1.5 dark:!bg-gray-700/50`}>
+      <Building2 className="h-4 w-4 shrink-0 text-accent-strong dark:text-accent" aria-hidden="true" />
+      <select aria-label="Branch" value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[12rem] border-0 bg-transparent p-0 text-sm font-semibold text-gray-900 !shadow-none focus:ring-0 dark:bg-gray-800 dark:text-gray-100">
+        <option value="">All branches ({branches.length})</option>
+        {branches.map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
+      </select>
+    </label>
+  );
+  if (!slot) return picker;
+  return (
+    <>
+      {createPortal(picker, slot)}
+      <span className="md:hidden">{picker}</span>
+    </>
   );
 }
 
@@ -283,6 +418,7 @@ function InsightsBanner() {
 
 export default function BranchOverview({ branches = [], showBranchPicker = false }) {
   const { user } = useAuth();
+  const { brand } = useBrand();
   const qr = useFeature('features:qrCheckIn');
   const remind = useFeature('features:whatsappReminders');
   const announcements = useFeature('features:announcements');
@@ -290,10 +426,12 @@ export default function BranchOverview({ branches = [], showBranchPicker = false
   const [branchId, setBranchId] = useState('');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [renewing, setRenewing] = useState(null);
+  const [renewals, setRenewals] = useState(0); // a renewal adds money: the revenue chart asks again
 
   const load = useCallback(() => dashboardAPI.overview({ date: date || undefined, branchId: branchId || undefined })
     .then((r) => { setData(r.data); setError(''); })
-    .catch((e) => setError(e?.response?.data?.message || 'Could not load the dashboard. Pull to retry.')), [date, branchId]);
+    .catch((e) => setError(e?.response?.data?.message || 'Could not load the dashboard. Reload to try again.')), [date, branchId]);
   useEffect(() => { load(); }, [load]);
   // Today's numbers move: look again every minute while the tab is open and on screen.
   useEffect(() => {
@@ -302,59 +440,63 @@ export default function BranchOverview({ branches = [], showBranchPicker = false
     return () => clearInterval(t);
   }, [date, load]);
 
-  if (!data) return <div className="p-6 text-sm text-gray-500 dark:text-gray-400">{error || 'Loading...'}</div>;
+  if (!data) return <div className="p-6 text-sm text-gray-500 dark:text-gray-300">{error || 'Loading...'}</div>;
   const k = data.kpis;
   const m = data.modules || {};
   const dayText = new Date(`${data.date}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const first = (user?.name || '').split(' ')[0];
+  const owner = user?.role === 'tenant-admin';
+  const multi = owner && !data.branch && branches.length > 1;
+  const inactive = Math.max(0, k.totalMembers - k.activeMembers);
+  const urgent = data.alerts.expiredThisMonth + k.expiring.count;
+  const checkins = `${count(k.checkins.value)} check-in${k.checkins.value === 1 ? '' : 's'} ${data.isToday ? 'today' : 'that day'}${k.checkins.changePct === null ? '' : ` · ${signed(k.checkins.changePct)}`}`;
+  const dues = k.pendingPayments.count ? `${inr(k.pendingPayments.amount)} dues pending (${k.pendingPayments.count})` : 'No dues pending';
+  const kpi = 'block rounded-xl transition hover:opacity-90';
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">{data.isToday ? `${greeting()}${first ? `, ${first}` : ''}!` : `Dashboard for ${dayText}`}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">{data.isToday ? "Here's what's happening at your gym today." : `Showing ${dayText}. Numbers about "now" are not shown for another day.`}{data.branch ? ` · ${data.branch.name}` : ''}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {showBranchPicker && branches.length > 1 && (
-            <select aria-label="Branch" value={branchId} onChange={(e) => setBranchId(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
-              <option value="">All branches</option>
-              {branches.map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
-            </select>
-          )}
-          <label className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
-            <span className="sr-only">Day</span>
-            <input type="date" aria-label="Day" value={date || data.date} onChange={(e) => setDate(e.target.value === data.date && data.isToday ? '' : e.target.value)} className="border-0 bg-transparent p-0 text-sm focus:ring-0 dark:[color-scheme:dark]" />
-          </label>
-          {date && <button type="button" onClick={() => setDate('')} className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-accent-strong dark:border-gray-700 dark:text-accent">Today</button>}
-        </div>
-      </header>
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 p-4 md:gap-6 md:p-6">
+      <DashboardHeading
+        title={owner ? 'Club & KPI overview' : 'Branch & KPI overview'}
+        subtitle={data.isToday ? `Live floor, collections, class schedule and renewals${data.branch ? ` · ${data.branch.name}` : owner ? ' across all branches' : ''}.` : `Showing ${dayText}. Numbers about "now" are not shown for another day.`}
+      >
+        {showBranchPicker && branches.length > 1 && <BranchSwitcher branches={branches} value={branchId} onChange={setBranchId} />}
+        <label className={`${surface} inline-flex items-center gap-2 !rounded-lg px-3 py-1.5 text-xs font-medium text-gray-900 dark:text-gray-100`}>
+          <Clock className="h-4 w-4 text-gray-500 dark:text-gray-300" aria-hidden="true" />
+          <span className="hidden sm:inline">{date ? 'Day' : todayText().split(',')[0]}</span>
+          <input type="date" aria-label="Day" value={date || data.date} onChange={(e) => setDate(e.target.value === data.date && data.isToday ? '' : e.target.value)} className="border-0 bg-transparent p-0 text-xs !shadow-none focus:ring-0 dark:[color-scheme:dark]" />
+        </label>
+        {date && <button type="button" onClick={() => setDate('')} className={button}>Today</button>}
+      </DashboardHeading>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Key numbers">
-        <Link to="/attendance" className="block"><StatCard icon={CalendarCheck} tone="violet" label={data.isToday ? "Today's check-ins" : 'Check-ins'} value={k.checkins.value.toLocaleString('en-IN')} trend={k.checkins.changePct} series={k.checkins.series.map((d) => d.count)} hint={k.checkins.changePct === null ? 'No data to compare' : data.isToday ? 'vs same time yesterday' : 'vs the day before'} /></Link>
-        <Link to="/attendance" className="block"><StatCard icon={Users} tone="lime" label="Currently inside" value={k.inside.value === null ? '—' : k.inside.value} hint={k.inside.value === null ? 'Only for today' : '● Live'} /></Link>
-        <Link to="/members" className="block"><StatCard icon={UserPlus} tone="blue" label="New registrations" value={k.newMembers.value} trend={k.newMembers.changePct} series={k.newMembers.series.map((d) => d.count)} hint="Last 7 days" /></Link>
-        <Link to="/payments" className="block"><StatCard icon={CreditCard} tone="amber" label="Pending payments" value={inr(k.pendingPayments.amount)} hint={`${k.pendingPayments.count} due${k.pendingPayments.overdueCount ? ` · ${k.pendingPayments.overdueCount} overdue` : ''}`} /></Link>
-        <Link to="/members?expiring=7" className="col-span-2 block md:col-span-1"><StatCard icon={RefreshCw} tone="violet" label="Expiring memberships" value={k.expiring.count} hint={`Next ${k.expiring.windowDays} days`} /></Link>
-      </div>
+      <section className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key numbers">
+        <Link to="/attendance" className={kpi}><StatCard label="Inside now" value={k.inside.value === null ? '—' : count(k.inside.value)} badge={data.isToday ? <><span className="h-1.5 w-1.5 rounded-full bg-green-600" aria-hidden="true" />Live</> : null} trend={null} hint={checkins} /></Link>
+        <Link to="/members" className={kpi}><StatCard label="Members" value={count(k.totalMembers)} badge={k.totalMembers ? `${Math.round((k.activeMembers / k.totalMembers) * 100)}% active` : null} trend={null} hint={`${count(k.activeMembers)} active · ${count(inactive)} inactive · ${count(k.newMembers.value)} new this week`} /></Link>
+        <Link to="/payments" className={kpi}><StatCard label="Revenue this month" value={inr(k.revenue.month)} badge={k.revenue.changePct === null ? null : `${signed(k.revenue.changePct)} MTD`} badgeTone={k.revenue.changePct < 0 ? 'red' : 'accent'} trend={null} hint={dues} /></Link>
+        <Link to="/members?expiring=7" className={kpi}><StatCard label="Renewals" value={count(urgent)} badge={urgent ? `${count(urgent)} urgent` : null} badgeTone="red" trend={null} hint={`${count(data.alerts.expiredThisMonth)} expired this month · ${count(k.expiring.count)} due in ${k.expiring.windowDays}d`} /></Link>
+      </section>
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-8"><AttendanceTrend data={data.attendance} /></div>
-        <div className="lg:col-span-4"><ClassSchedule classes={data.classes} enabled={m.classes !== false} /></div>
-      </div>
+      <section className="grid items-stretch gap-4 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-8"><Performance attendance={data.attendance} isToday={data.isToday} date={date} branchId={branchId} stamp={renewals} /></div>
+        <div className="min-w-0 xl:col-span-4"><Schedule classes={data.classes} enabled={m.classes !== false} isToday={data.isToday} /></div>
+      </section>
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-4"><LiveFeed feed={data.feed} isToday={data.isToday} enabled={m.attendance !== false} /></div>
-        <div className="lg:col-span-4"><Alerts alerts={data.alerts} modules={m} /></div>
-        <div className="lg:col-span-4"><QuickActions qr={qr} remind={remind} announcements={announcements} /></div>
-      </div>
+      <section className="grid items-stretch gap-4 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-7"><Collections payments={data.recentPayments} showBranch={multi} /></div>
+        <div className="min-w-0 xl:col-span-5"><LiveFeed feed={data.feed} isToday={data.isToday} enabled={m.attendance !== false} /></div>
+      </section>
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-5"><BranchPerformance rows={data.performance} selected={data.branch?.id} /></div>
-        <div className="lg:col-span-4"><Trainers trainers={data.trainers} isToday={data.isToday} /></div>
-        <div className="lg:col-span-3"><InsightsBanner /></div>
-      </div>
+      <section className="grid items-stretch gap-4 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-5"><BranchPerformance rows={data.performance} selected={data.branch?.id} canManage={owner} /></div>
+        <div className="min-w-0 xl:col-span-7"><NeedingAction rows={data.renewals} urgent={urgent} gym={brand?.name} canRemind={remind} showBranch={multi} onRenew={setRenewing} /></div>
+      </section>
+
+      <section className="grid items-stretch gap-4 lg:grid-cols-3">
+        <Alerts alerts={data.alerts} modules={m} />
+        <Trainers trainers={data.trainers} isToday={data.isToday} />
+        <QuickActions qr={qr} remind={remind} announcements={announcements} />
+      </section>
+
+      <RenewMembershipModal open={!!renewing} member={renewing} onClose={() => setRenewing(null)} onRenewed={() => { setRenewing(null); setRenewals((n) => n + 1); load(); }} />
     </div>
   );
 }

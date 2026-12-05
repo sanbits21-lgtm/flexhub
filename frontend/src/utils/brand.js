@@ -32,7 +32,7 @@ export const strongAccent = (rgb) => {
 
 const mixWithWhite = (rgb, t) => rgb.map((v) => Math.round(v + (255 - v) * t));
 
-export const DEFAULT_ACCENT = '#C8F83A';
+export const DEFAULT_ACCENT = '#96D947';
 
 const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || '');
 

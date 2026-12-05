@@ -11,7 +11,7 @@ const PtSession = require('../models/PtSession');
 const RenewalRequest = require('../models/RenewalRequest');
 const { statusFilter } = require('../utils/membershipStatus');
 const { deriveSessionStatus } = require('../utils/classSessionStatus');
-const { DEFAULT_TZ, validTz, partsIn, startOfDay, dayKey } = require('../utils/zonedTime');
+const { DEFAULT_TZ, validTz, partsIn, startOfDay, dayKey, monthsIn } = require('../utils/zonedTime');
 
 // One answer for the branch dashboard: every number on the screen, worked out here so the website and the mobile app show the same
 // thing. For a branch manager it is their branch; for the owner it is the whole gym, or one branch when ?branchId= is given.
@@ -23,6 +23,9 @@ const { DEFAULT_TZ, validTz, partsIn, startOfDay, dayKey } = require('../utils/z
 //   New registrations   members who joined in the last 7 days, against the 7 days before
 //   Pending payments    payments still pending: the total, how many, and how many are overdue (pending for 3 days or more)
 //   Expiring            active members whose plan ends in the next 7 days
+//   Members             everyone on the books and not deactivated; "active" of them are those whose membership is running
+//   Revenue             payments marked paid since the 1st, against the same stretch of last month (as on the revenue chart)
+//   Needing action      the next few plans to end in 7 days, then the latest to have ended this month
 //   Expired this month  members whose plan ended since the 1st of this month
 //   Branch performance  engagement: active members who came at least once in the last 30 days, as a share of all active members,
 //                       against the 30 days before. (A branch manager sees only their own branch.)
@@ -102,6 +105,40 @@ const paymentsBlock = async (match, now) => {
     } },
   ]);
   return { amount: rows?.amount || 0, count: rows?.count || 0, overdueAmount: rows?.overdueAmount || 0, overdueCount: rows?.overdueCount || 0, overdueAfterDays: OVERDUE_AFTER_DAYS };
+};
+
+// Money collected since the 1st, against the same stretch of last month.
+const revenueBlock = async (match, now, tz) => {
+  const [last, current] = monthsIn(2, now, tz);
+  const upToLast = new Date(Math.min(current.start.getTime(), last.start.getTime() + (now.getTime() - current.start.getTime())));
+  const collected = (from, to) => MemberPayment.aggregate([
+    { $match: { ...match, status: 'paid', paidAt: { $gte: from, $lt: to } } },
+    { $group: { _id: null, amount: { $sum: '$amount' } } },
+  ]).then((rows) => rows[0]?.amount || 0);
+  const [month, previous] = await Promise.all([collected(current.start, new Date(now.getTime() + 1)), collected(last.start, upToLast)]);
+  return { month, previous, changePct: pct(month, previous) };
+};
+
+const recentPaymentsBlock = async (match) => {
+  const rows = await MemberPayment.find({ ...match, status: 'paid' }).sort({ paidAt: -1 }).limit(5)
+    .select('invoiceNumber amount method paidAt memberId branchId').populate('memberId', 'name').populate('branchId', 'name').lean();
+  return rows.map((p) => ({ id: p._id, invoiceNumber: p.invoiceNumber, amount: p.amount, method: p.method, paidAt: p.paidAt, member: p.memberId?.name || '', branch: p.branchId?.name || '' }));
+};
+
+// Who to chase: plans ending soonest first, then the ones that ended most recently.
+const renewalsBlock = async (lapse, now, soon, monthStart, limit = 4) => {
+  const find = (window, order) => Member.find({ ...lapse, membershipEnd: window }).sort({ membershipEnd: order }).limit(limit)
+    .select('name phone memberCode branchId membershipPlanId membershipEnd whatsappOptOut')
+    .populate('branchId', 'name').populate('membershipPlanId', 'name').lean();
+  const [ending, ended] = await Promise.all([find({ $gte: now, $lte: soon }, 1), find({ $gte: monthStart, $lt: now }, -1)]);
+  // Half the places each when there are enough of both.
+  const fromEnded = Math.min(ended.length, Math.max(limit - ending.length, Math.floor(limit / 2)));
+  return [...ending.slice(0, limit - fromEnded), ...ended.slice(0, fromEnded)].map((m) => ({
+    _id: m._id, name: m.name, phone: m.phone, memberCode: m.memberCode,
+    branchId: m.branchId?._id || null, branch: m.branchId?.name || '',
+    membershipPlanId: m.membershipPlanId?._id || null, planName: m.membershipPlanId?.name || '',
+    membershipEnd: m.membershipEnd, whatsappOptOut: !!m.whatsappOptOut,
+  }));
 };
 
 const classesBlock = async (match, day) => {
@@ -220,7 +257,8 @@ exports.getOverview = async (req, res) => {
   const lapse = { ...memberMatch, membershipStatus: { $in: ['active', 'expired'] } };
   const monthStart = new Date(startOfDay(now, tz).getTime() - (Number(partsIn(now, tz).day) - 1) * DAY);
 
-  const [checkins, inside, newMembers, payments, expiring, expiredThisMonth, maintenanceDue, classes, feed, trainers, performance, activeMembers, renewalsToConfirm] = await Promise.all([
+  const [checkins, inside, newMembers, payments, expiring, expiredThisMonth, maintenanceDue, classes, feed, trainers, performance, activeMembers, renewalsToConfirm, totalMembers, revenue, recentPayments, renewals] = await Promise.all([
+    // (order matters: each name above takes the answer in the same place below)
     checkinsBlock(match, day, now, tz),
     isToday ? Attendance.countDocuments({ ...match, checkOutAt: null, checkInAt: { $gte: new Date(now.getTime() - INSIDE_WINDOW_MS) } }) : Promise.resolve(null),
     newMembersBlock(match, day, tz),
@@ -234,6 +272,10 @@ exports.getOverview = async (req, res) => {
     performanceBlock(req, now),
     Member.countDocuments({ $and: [memberMatch, statusFilter('active', now)] }),
     RenewalRequest.countDocuments({ ...match, status: 'awaiting_confirmation' }),
+    Member.countDocuments(memberMatch),
+    revenueBlock(match, now, tz),
+    recentPaymentsBlock(match),
+    renewalsBlock(lapse, now, soon, monthStart),
   ]);
 
   const f = req.features || {};
@@ -253,7 +295,11 @@ exports.getOverview = async (req, res) => {
       pendingPayments: payments,
       expiring: { count: expiring, windowDays: 7 },
       activeMembers,
+      totalMembers,
+      revenue,
     },
+    recentPayments,
+    renewals,
     attendance: { ...checkins.trend, peak: checkins.peak },
     classes,
     feed,

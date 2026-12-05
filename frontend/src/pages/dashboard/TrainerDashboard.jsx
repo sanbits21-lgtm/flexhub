@@ -60,5 +60,5 @@ export default function TrainerDashboard({ data }) {
     ) },
   ];
 
-  return <DashboardFrame title="Dashboard" layoutId="trainer" kpis={kpis} tiles={tiles} />;
+  return <DashboardFrame title="My coaching overview" subtitle="Your members, who needs a nudge, and the latest check-ins." layoutId="trainer" kpis={kpis} tiles={tiles} />;
 }

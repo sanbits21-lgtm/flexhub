@@ -20,8 +20,8 @@ export default defineConfig({
         orientation: 'portrait',
         // Matches the dark app shell (gray-900 in tailwind.config.js), so the splash and
         // status bar don't flash a different colour on launch.
-        background_color: '#0A0C10',
-        theme_color: '#0A0C10',
+        background_color: '#11150B',
+        theme_color: '#0B0F07',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },

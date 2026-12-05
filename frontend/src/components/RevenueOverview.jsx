@@ -6,23 +6,20 @@ import { dashboardAPI } from '../services/api';
 import { useChartColors } from '../utils/chartColors';
 import { dayText, periodText, shiftDate } from '../utils/revenuePeriod';
 import Widget from './Widget';
+import { CHART_INK } from '../utils/chartInk';
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const compact = (n) => new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 const METHOD = { cash: 'Cash', card: 'Card', upi: 'UPI', netbanking: 'Net banking', other: 'Other' };
 const VIEWS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
 const COMPARED = { day: 'vs the day before', week: 'vs the week before', month: 'vs the month before' };
-const INK = {
-  light: { muted: '#7A8499', grid: '#E3E6EC', tooltip: '#FFFFFF', border: '#DDE1E8', cursor: '#F2F4F7' },
-  dark: { muted: '#A3ABBC', grid: '#242935', tooltip: '#1A1E26', border: '#2C3340', cursor: '#222733' },
-};
 const control = 'rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 dark:border-white/10 dark:bg-transparent dark:text-gray-200 dark:[color-scheme:dark]';
 
 // Money collected, day by day: a month (shown first), a week or a single day, for any date.
 export default function RevenueOverview({ branchId = '', refreshKey = 0, className = '' }) {
   const { theme } = useTheme();
   const chart = useChartColors();
-  const ink = INK[theme];
+  const ink = CHART_INK[theme];
   const [view, setView] = useState('month');
   const [date, setDate] = useState(''); // '' = today, as the branch sees it
   const [asList, setAsList] = useState(false);

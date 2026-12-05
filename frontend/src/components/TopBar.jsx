@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock, IndianRupee, Menu, Search } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, IndianRupee, Menu, QrCode, Search, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { dashboardAPI } from '../services/api';
 import UserMenu from './UserMenu';
 import BrandLogo from './BrandLogo';
+import ThemeToggle from './ThemeToggle';
+import { useFeature } from '../hooks/useFeature';
 
 const STAFF_WITH_MEMBERS = ['tenant-admin', 'branch-manager'];
+const square = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:text-gray-100';
 
 // Things worth a glance, from the numbers the dashboard already keeps: memberships that have lapsed or are
 // about to. Each opens the members list already filtered to them.
@@ -45,9 +48,9 @@ function Bell_({ items }) {
   const total = items.length;
   return (
     <div ref={box} className="relative">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-label={total ? `${total} notification${total === 1 ? '' : 's'}` : 'Notifications'} aria-haspopup="menu" aria-expanded={open} className="relative rounded-full p-2 text-gray-500 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-white/10">
-        <Bell className="h-6 w-6" aria-hidden="true" />
-        {total > 0 && <span className="absolute right-0.5 top-0.5 flex h-4.5 min-w-[1.1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{total}</span>}
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-label={total ? `${total} notification${total === 1 ? '' : 's'}` : 'Notifications'} aria-haspopup="menu" aria-expanded={open} className={`relative ${square}`}>
+        <Bell className="h-5 w-5" aria-hidden="true" />
+        {total > 0 && <span className="absolute -right-1 -top-1 flex h-4.5 min-w-[1.1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{total}</span>}
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-white/10 dark:bg-gray-800">
@@ -67,8 +70,9 @@ function Bell_({ items }) {
   );
 }
 
-// The strip across the top of every signed-in page: the menu button on a phone, search, notifications and
-// the account menu. Search takes you to the members list for what you typed (Ctrl+K from anywhere).
+// The strip across the top of every signed-in page: the menu button on a phone, the branch switcher (filled in by the screen that has
+// one), search, the two things the front desk does most, theme, notifications and the account menu. Search takes you to the members
+// list for what you typed (Ctrl+K from anywhere).
 export default function TopBar({ onMenu }) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -76,6 +80,9 @@ export default function TopBar({ onMenu }) {
   const [query, setQuery] = useState('');
   const canSearch = STAFF_WITH_MEMBERS.includes(user?.role);
   const items = useAlerts(canSearch);
+  const qr = useFeature('features:qrCheckIn');
+  const attendance = useFeature('pages:attendance');
+  const checkIn = qr ? '/scan' : attendance ? '/attendance' : null;
 
   useEffect(() => {
     if (!canSearch) return undefined;
@@ -94,15 +101,16 @@ export default function TopBar({ onMenu }) {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-gray-100 bg-[#F4F5FC]/85 px-4 py-3 pt-safe backdrop-blur dark:border-white/5 dark:bg-gray-900/85 md:px-6">
-      <button type="button" onClick={onMenu} aria-label="Open menu" className="-ml-1 rounded-xl p-2 text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-white/10 md:hidden"><Menu className="h-6 w-6" /></button>
+    <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-gray-200 bg-white/95 px-4 py-3 pt-safe backdrop-blur dark:border-gray-600 dark:bg-gray-950/95 md:px-6">
+      <button type="button" onClick={onMenu} aria-label="Open menu" className="-ml-1 rounded-lg p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 md:hidden"><Menu className="h-6 w-6" /></button>
       <span className="min-w-0 md:hidden">
         <BrandLogo size={30} />
       </span>
+      <div id="topbar-branch" className="hidden empty:hidden md:block" />
 
-      {canSearch ? (
-        <form onSubmit={submit} role="search" className="relative ml-auto hidden w-full max-w-md md:ml-0 md:block md:flex-1">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+      {canSearch && (
+        <form onSubmit={submit} role="search" className="relative hidden w-full max-w-[16rem] lg:block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-300" aria-hidden="true" />
           <input
             ref={input}
             value={query}
@@ -110,15 +118,28 @@ export default function TopBar({ onMenu }) {
             type="search"
             placeholder="Search members…"
             aria-label="Search members"
-            className="w-full rounded-full border border-gray-200 bg-white py-2.5 shadow-sm pl-12 pr-20 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-accent-strong focus:ring-2 focus:ring-accent-strong/25 dark:focus:border-accent dark:focus:ring-accent/40 dark:border-gray-700 dark:bg-gray-800/70 dark:text-gray-100"
+            className="w-full rounded-lg border border-gray-200 bg-gray-100/60 py-2 pl-9 pr-16 text-[13px] text-gray-900 outline-none transition placeholder:text-gray-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-300"
           />
-          <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-lg border border-gray-300 bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 lg:block">Ctrl + K</kbd>
+          <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded bg-gray-200 px-1.5 py-0.5 font-mono text-[11px] text-gray-500 dark:bg-gray-700 dark:text-gray-300">Ctrl+K</kbd>
         </form>
-      ) : <div className="hidden flex-1 md:block" />}
+      )}
 
-      <div className="ml-auto flex items-center gap-1 md:ml-0">
+      <div className="ml-auto flex items-center gap-2">
+        {canSearch && (
+          <>
+            <Link to="/members?add=1" aria-label="Add member" className="hidden h-10 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-900 hover:border-accent-strong dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:border-accent md:inline-flex">
+              <UserPlus className="h-[18px] w-[18px]" aria-hidden="true" /><span className="hidden xl:inline">Add member</span>
+            </Link>
+            {checkIn && (
+              <Link to={checkIn} aria-label="Quick check-in" className="hidden h-10 items-center gap-2 rounded-lg bg-accent-strong px-3 text-sm font-medium text-white hover:opacity-90 dark:bg-accent dark:text-accent-ink sm:inline-flex">
+                <QrCode className="h-[18px] w-[18px]" aria-hidden="true" /><span className="hidden xl:inline">Quick check-in</span>
+              </Link>
+            )}
+          </>
+        )}
+        <ThemeToggle className={`hidden sm:inline-flex ${square}`} />
         {canSearch && <Bell_ items={items} />}
-        <div className="md:hidden"><UserMenu variant="avatar" /></div>
+        <div className="sm:border-l sm:border-gray-200 sm:pl-2 sm:dark:border-gray-600"><UserMenu /></div>
       </div>
     </header>
   );

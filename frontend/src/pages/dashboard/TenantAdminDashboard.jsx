@@ -53,12 +53,12 @@ function TenantAnalytics({ data, reload }) {
 
   const kpi = (id, title, node) => ({ id, title, node });
   const kpis = [
-    kpi('total', 'Total members', <StatCard icon={Users} tone="lime" label="Total members" value={totalMembers.toLocaleString('en-IN')} series={joins} />),
-    kpi('bookings', 'Bookings this month', <StatCard icon={CalendarCheck} tone="blue" label="Bookings this month" value={(view.bookingsThisMonth ?? 0).toLocaleString('en-IN')} series={(view.bookingsByMonth || []).map((d) => d.count)} />),
-    kpi('revenue', 'Revenue this month', <StatCard icon={IndianRupee} tone="violet" label="Revenue this month" value={`₹${Number(view.revenueThisMonth || 0).toLocaleString('en-IN')}`} series={collected} />),
+    kpi('total', 'Total members', <StatCard label="Total members" value={totalMembers.toLocaleString('en-IN')} series={joins} />),
+    kpi('bookings', 'Bookings this month', <StatCard label="Bookings this month" value={(view.bookingsThisMonth ?? 0).toLocaleString('en-IN')} series={(view.bookingsByMonth || []).map((d) => d.count)} />),
+    kpi('revenue', 'Revenue this month', <StatCard label="Revenue this month" value={`₹${Number(view.revenueThisMonth || 0).toLocaleString('en-IN')}`} series={collected} />),
     branchRow
-      ? kpi('equipment', 'Equipment', <StatCard icon={Dumbbell} tone="amber" label="Equipment" value={branchRow.equipmentCount} hint={`${branchRow.trainerCount} trainer${branchRow.trainerCount === 1 ? '' : 's'}`} />)
-      : kpi('branches', 'Active branches', <StatCard icon={Building2} tone="lime" label="Active branches" value={data.branchCount ?? 0} />),
+      ? kpi('equipment', 'Equipment', <StatCard label="Equipment" value={branchRow.equipmentCount} hint={`${branchRow.trainerCount} trainer${branchRow.trainerCount === 1 ? '' : 's'}`} />)
+      : kpi('branches', 'Active branches', <StatCard label="Active branches" value={data.branchCount ?? 0} />),
   ];
 
   const { expiringNode, expiredNode, modal } = useExpiryTiles({
@@ -83,8 +83,8 @@ function TenantAnalytics({ data, reload }) {
       ]} />
     ) },
     { id: 'plans-trending', title: 'Plans trending', span: 'lg:col-span-6', node: <PlansTrending plans={view.plansTrending || []} /> },
-    { id: 'members-chart', title: 'Members joining, monthly', span: 'lg:col-span-6', node: <BarChartCard fill title="Members joining, monthly" data={view.membersByMonth || []} dataKey="count" colorKey="blue" /> },
-    { id: 'checkins-chart', title: 'Check-ins, last 7 days', span: 'lg:col-span-4', node: <BarChartCard fill title="Check-ins, last 7 days" data={checkins} dataKey="count" xKey="day" colorKey="violet" /> },
+    { id: 'members-chart', title: 'Members joining, monthly', span: 'lg:col-span-6', node: <BarChartCard fill title="Members joining, monthly" data={view.membersByMonth || []} dataKey="count" /> },
+    { id: 'checkins-chart', title: 'Check-ins, last 7 days', span: 'lg:col-span-4', node: <BarChartCard fill title="Check-ins, last 7 days" data={checkins} dataKey="count" xKey="day" /> },
     { id: 'branches', title: 'Branches', span: 'lg:col-span-4', node: (
       <Widget title="Branches" icon={Building2}>
         <DataTable
@@ -114,7 +114,7 @@ function TenantAnalytics({ data, reload }) {
 
   return (
     <>
-      <DashboardFrame title="Overview" layoutId="tenant-admin-v4" actions={branchFilter} kpis={kpis} tiles={tiles} cta={{ to: '/reports', label: 'View Reports' }} />
+      <DashboardFrame title="Business analytics" subtitle="Revenue, plans, bookings and how each branch is doing." layoutId="tenant-admin-v4" actions={branchFilter} kpis={kpis} tiles={tiles} cta={{ to: '/reports', label: 'View Reports' }} />
       {modal}
     </>
   );
@@ -135,10 +135,12 @@ export default function TenantAdminDashboard() {
 
   return (
     <div>
-      <div role="tablist" aria-label="Dashboard view" className="flex gap-2 px-4 pt-4 sm:px-6">
+      <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 md:px-6">
+      <div role="tablist" aria-label="Dashboard view" className="inline-flex gap-1 rounded-lg border border-gray-200 bg-gray-100 p-1 dark:border-gray-600 dark:bg-gray-800">
         {[['overview', 'Overview'], ['analytics', 'Business analytics']].map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${tab === k ? 'bg-accent-strong text-white dark:bg-accent dark:text-accent-ink' : 'border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300'}`}>{l}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${tab === k ? 'bg-accent-strong text-white dark:bg-accent dark:text-accent-ink' : 'text-gray-600 dark:text-gray-300'}`}>{l}</button>
         ))}
+      </div>
       </div>
       {tab === 'overview' && <BranchOverview branches={branches} showBranchPicker />}
       {tab === 'analytics' && (data ? <TenantAnalytics data={data} reload={loadSummary} /> : <div className="p-6 text-gray-500 dark:text-gray-400">Loading...</div>)}

@@ -35,7 +35,7 @@ export default function Reports() {
       <div>
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Membership — Plan Mix</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <BarChartCard title="Active members by plan" data={data.planMix} dataKey="activeMembers" xKey="planName" colorKey="violet" />
+          <BarChartCard title="Active members by plan" data={data.planMix} dataKey="activeMembers" xKey="planName" />
           <DataTable tableId="reports.first"
             columns={[
               { key: 'planName', label: 'Plan' },
@@ -50,7 +50,7 @@ export default function Reports() {
 
       <div>
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Operational — Attendance (last 30 days)</h2>
-        <BarChartCard title="Check-ins per day" data={data.attendanceTrend} dataKey="count" xKey="date" colorKey="blue" height={260} />
+        <BarChartCard title="Check-ins per day" data={data.attendanceTrend} dataKey="count" xKey="date" height={260} />
       </div>
 
       <div>
