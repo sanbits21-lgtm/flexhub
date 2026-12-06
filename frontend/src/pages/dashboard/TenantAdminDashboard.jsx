@@ -120,10 +120,10 @@ function TenantAnalytics({ data, reload }) {
   );
 }
 
-// The owner opens on the overview (the same screen a branch manager has, for the whole gym or one branch); the revenue, plan and
-// per-branch analytics that were the dashboard before are on the second tab, and are only fetched when it is opened.
+// The owner opens on the business analytics (revenue, plans and per-branch numbers); the overview, the same screen a branch manager has
+// (for the whole gym or one branch), is the first tab. The analytics are fetched when that tab is on screen.
 export default function TenantAdminDashboard() {
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState('analytics');
   const [branches, setBranches] = useState([]);
   const [data, setData] = useState(null);
 
