@@ -20,13 +20,13 @@ export default function StatCard({ label, value, compact = false, badge = null, 
   return (
     <div className={`${surface} flex h-full flex-col justify-between gap-3 ${compact ? 'px-4 py-3' : 'p-5 sm:p-6'}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-sm font-semibold text-gray-500 dark:text-gray-300">{label}</span>
-        {shownBadge && <span className={pill(badge ? badgeTone : change >= 0 ? 'accent' : 'red')}>{shownBadge}</span>}
+        <span className="min-w-0 text-sm font-semibold leading-tight text-gray-500 dark:text-gray-300">{label}</span>
+        {shownBadge && <span className={`${pill(badge ? badgeTone : change >= 0 ? 'accent' : 'red')} shrink-0 whitespace-nowrap`}>{shownBadge}</span>}
       </div>
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <div className={`font-headline font-bold tabular-nums tracking-tight text-gray-900 dark:text-gray-100 ${compact ? 'text-2xl' : 'text-[28px] leading-[34px]'}`}>{value}</div>
-          {hint && <div className={`${muted} truncate tabular-nums`}>{hint}</div>}
+          {hint && <div className={`${muted} break-words tabular-nums`}>{hint}</div>}
         </div>
         {series && series.length > 1 && <Sparkline data={series} color={chart.accent} className="h-10 w-20 shrink-0" />}
       </div>

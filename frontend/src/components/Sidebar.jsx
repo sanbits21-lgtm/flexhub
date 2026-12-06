@@ -71,7 +71,8 @@ const NAV_BY_ROLE = {
 };
 
 const COLLAPSED_KEY = 'fitzy:menu-collapsed';
-const readCollapsed = () => { try { return localStorage.getItem(COLLAPSED_KEY) === '1'; } catch { return false; } };
+// With no choice made yet the menu starts as a slim rail on tablets, so the page keeps its width.
+const readCollapsed = () => { try { const saved = localStorage.getItem(COLLAPSED_KEY); return saved === null ? window.innerWidth < 1024 : saved === '1'; } catch { return false; } };
 
 // `slim` is the icon-only desktop menu; on a phone the menu is a drawer and always shows labels.
 const linkClass = (slim) => ({ isActive }) => `flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${slim ? 'md:justify-center md:px-0' : ''} ${isActive ? 'bg-accent-strong text-white dark:bg-accent dark:text-accent-ink' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100'}`;

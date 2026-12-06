@@ -471,26 +471,26 @@ export default function BranchOverview({ branches = [], showBranchPicker = false
       <section className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key numbers">
         <Link to="/attendance" className={kpi}><StatCard label="Inside now" value={k.inside.value === null ? '—' : count(k.inside.value)} badge={data.isToday ? <><span className="h-1.5 w-1.5 rounded-full bg-green-600" aria-hidden="true" />Live</> : null} trend={null} hint={checkins} /></Link>
         <Link to="/members" className={kpi}><StatCard label="Members" value={count(k.totalMembers)} badge={k.totalMembers ? `${Math.round((k.activeMembers / k.totalMembers) * 100)}% active` : null} trend={null} hint={`${count(k.activeMembers)} active · ${count(inactive)} inactive · ${count(k.newMembers.value)} new this week`} /></Link>
-        <Link to="/payments" className={kpi}><StatCard label="Revenue this month" value={inr(k.revenue.month)} badge={k.revenue.changePct === null ? null : `${signed(k.revenue.changePct)} MTD`} badgeTone={k.revenue.changePct < 0 ? 'red' : 'accent'} trend={null} hint={dues} /></Link>
+        <Link to="/payments" className={kpi}><StatCard label="Revenue" value={inr(k.revenue.month)} badge={k.revenue.changePct === null ? null : `${signed(k.revenue.changePct)} MTD`} badgeTone={k.revenue.changePct < 0 ? 'red' : 'accent'} trend={null} hint={dues} /></Link>
         <Link to="/members?expiring=7" className={kpi}><StatCard label="Renewals" value={count(urgent)} badge={urgent ? `${count(urgent)} urgent` : null} badgeTone="red" trend={null} hint={`${count(data.alerts.expiredThisMonth)} expired this month · ${count(k.expiring.count)} due in ${k.expiring.windowDays}d`} /></Link>
       </section>
 
-      <section className="grid items-stretch gap-4 xl:grid-cols-12">
+      <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
         <div className="min-w-0 xl:col-span-8"><Performance attendance={data.attendance} isToday={data.isToday} date={date} branchId={branchId} stamp={renewals} /></div>
         <div className="min-w-0 xl:col-span-4"><Schedule classes={data.classes} enabled={m.classes !== false} isToday={data.isToday} /></div>
       </section>
 
-      <section className="grid items-stretch gap-4 xl:grid-cols-12">
+      <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
         <div className="min-w-0 xl:col-span-7"><Collections payments={data.recentPayments} showBranch={multi} /></div>
         <div className="min-w-0 xl:col-span-5"><LiveFeed feed={data.feed} isToday={data.isToday} enabled={m.attendance !== false} /></div>
       </section>
 
-      <section className="grid items-stretch gap-4 xl:grid-cols-12">
+      <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
         <div className="min-w-0 xl:col-span-5"><BranchPerformance rows={data.performance} selected={data.branch?.id} canManage={owner} /></div>
         <div className="min-w-0 xl:col-span-7"><NeedingAction rows={data.renewals} urgent={urgent} gym={brand?.name} canRemind={remind} showBranch={multi} onRenew={setRenewing} /></div>
       </section>
 
-      <section className="grid items-stretch gap-4 lg:grid-cols-3">
+      <section className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
         <Alerts alerts={data.alerts} modules={m} />
         <Trainers trainers={data.trainers} isToday={data.isToday} />
         <QuickActions qr={qr} remind={remind} announcements={announcements} />
