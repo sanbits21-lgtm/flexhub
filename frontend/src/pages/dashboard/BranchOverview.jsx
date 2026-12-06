@@ -203,15 +203,15 @@ function Collections({ payments, showBranch }) {
           <table className="w-full border-collapse text-left text-[13px]">
             <thead>
               <tr className="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-600 dark:text-gray-300">
-                {['Invoice', 'Member', ...(showBranch ? ['Branch'] : []), 'Amount', 'Method'].map((h) => <th key={h} className="py-2 pr-3 font-medium">{h}</th>)}
+                {['Invoice', 'Member', ...(showBranch ? ['Branch'] : []), 'Amount', 'Method'].map((h) => <th key={h} className={`py-2 pr-3 font-medium ${h === 'Branch' ? 'hidden sm:table-cell' : ''}`}>{h}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-600">
               {payments.map((p) => (
                 <tr key={p.id}>
-                  <td className={`${cell} whitespace-nowrap font-mono text-xs text-gray-500 dark:text-gray-300`}>{p.invoiceNumber}</td>
+                  <td className={`${cell} whitespace-nowrap font-mono text-[11px] text-gray-500 dark:text-gray-300 sm:text-xs`}>{p.invoiceNumber}</td>
                   <td className={`${cell} font-medium text-gray-900 dark:text-gray-100`}>{p.member || '—'}</td>
-                  {showBranch && <td className={`${cell} text-gray-500 dark:text-gray-300`}>{p.branch || '—'}</td>}
+                  {showBranch && <td className={`${cell} hidden text-gray-500 dark:text-gray-300 sm:table-cell`}>{p.branch || '—'}</td>}
                   <td className={`${cell} tabular-nums text-gray-900 dark:text-gray-100`}>{inr(p.amount)}</td>
                   <td className="py-2.5"><span className={pill('accent')}>{METHOD[p.method] || p.method}</span></td>
                 </tr>
