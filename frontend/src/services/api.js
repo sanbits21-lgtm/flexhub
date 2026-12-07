@@ -224,7 +224,8 @@ export const attendanceAPI = {
   scan: (token) => api.post('/attendance/scan', { token }),
   list: (params) => api.get('/attendance', { params }),
   forMember: (id) => api.get(`/attendance/member/${id}`),
-  checkIn: (memberId) => api.post('/attendance/check-in', { memberId }),
+  // An owner works across branches, so the member's branch is named; a manager's own branch is applied by the server regardless.
+  checkIn: (memberId, branchId) => api.post('/attendance/check-in', { memberId }, { params: branchId ? { branchId } : {} }),
   checkOut: (attendanceId) => api.post('/attendance/check-out', { attendanceId }),
 };
 

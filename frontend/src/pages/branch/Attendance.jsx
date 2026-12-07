@@ -7,6 +7,7 @@ export default function Attendance() {
   const [records, setRecords] = useState([]);
   const [members, setMembers] = useState([]);
   const [selectedMember, setSelectedMember] = useState('');
+  const [error, setError] = useState('');
 
   const load = () => attendanceAPI.list({}).then((res) => setRecords(res.data));
   useEffect(() => {
@@ -17,8 +18,14 @@ export default function Attendance() {
   const handleCheckIn = async (e) => {
     e.preventDefault();
     if (!selectedMember) return;
-    await attendanceAPI.checkIn(selectedMember);
-    load();
+    setError('');
+    const member = members.find((m) => m._id === selectedMember);
+    try {
+      await attendanceAPI.checkIn(selectedMember, member?.branchId?._id || member?.branchId);
+      load();
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Could not check in. Please try again.');
+    }
   };
 
   return (
@@ -36,6 +43,7 @@ export default function Attendance() {
         </select>
         <button type="submit" className="bg-accent-strong text-white rounded px-4 py-2 dark:bg-accent dark:text-accent-ink dark:font-semibold dark:hover:bg-accent-hover">Check In</button>
       </form>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <DataTable tableId="attendance"
         columns={[
