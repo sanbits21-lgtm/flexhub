@@ -73,3 +73,44 @@ describe('bulk upload — plan resolution and payment recording', () => {
     expect(entry).toBeTruthy();
   });
 });
+
+describe('bulk upload — expiry dates and existing members', () => {
+  const day = (d) => new Date(d).toISOString().slice(0, 10);
+
+  it('uses the expiry date from the file instead of start + plan length', async () => {
+    const res = await bulkCreate([{ name: 'Has Expiry', phone: digits(), membershipPlanId: planId(), membershipStart: '2026-01-01', membershipEnd: '2026-02-10' }]);
+    expect(res.body.succeeded).toBe(1);
+    const m = await Member.findById(res.body.results[0].memberId);
+    expect(day(m.membershipStart)).toBe('2026-01-01');
+    expect(day(m.membershipEnd)).toBe('2026-02-10');
+  });
+
+  it('keeps an expiry date for a member with no plan, and a past one is not pushed forward', async () => {
+    const res = await bulkCreate([{ name: 'Old Member', phone: digits(), membershipEnd: '2025-03-15' }]);
+    expect(res.body.succeeded).toBe(1);
+    const m = await Member.findById(res.body.results[0].memberId);
+    expect(day(m.membershipEnd)).toBe('2025-03-15');
+    expect(m.membershipStart.getTime()).toBeLessThanOrEqual(m.membershipEnd.getTime());
+  });
+
+  it('refuses a row whose expiry is before its start, or whose date cannot be read, with a clear message', async () => {
+    const res = await bulkCreate([
+      { name: 'Backwards', phone: digits(), membershipStart: '2026-05-01', membershipEnd: '2026-04-01' },
+      { name: 'Garbage', phone: digits(), membershipStart: 'not a date' },
+      { name: 'Flagged', phone: digits(), dateProblem: 'Expiry Date' },
+    ]);
+    expect(res.body.succeeded).toBe(0);
+    expect(res.body.results[0].error).toMatch(/before the start/i);
+    expect(res.body.results[1].error).toMatch(/not a valid date/i);
+    expect(res.body.results[2].error).toMatch(/could not be read as a date/i);
+  });
+
+  it('records no payments when told these are existing members', async () => {
+    const phone = digits();
+    const res = await request(app).post('/api/members/bulk').set(auth(t.managerToken))
+      .send({ branchId: branchId(), recordPayments: false, members: [{ name: 'Already Paid', phone, membershipPlanId: planId() }] });
+    expect(res.body.succeeded).toBe(1);
+    expect(res.body.paymentsRecorded).toBe(0);
+    expect(await MemberPayment.countDocuments({ memberId: res.body.results[0].memberId })).toBe(0);
+  });
+});

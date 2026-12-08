@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
-import { cellToFieldValue, dateOnly, detectType } from './memberFields';
-import { findPlan, guessDuration, resolvePlan } from './planMapping';
+import { cellToFieldValue, dateOnly, detectType } from './memberFields.js';
+import { findPlan, guessDuration, resolvePlan } from './planMapping.js';
 
 // Matching a file's plan names to the gym's plans lives in planMapping.js (pure, tested).
 export { findPlan, guessDuration };
@@ -16,6 +16,8 @@ export const BUILTIN_FIELDS = [
   { key: 'email', label: 'Email', aliases: ['email', 'email address', 'e-mail'] },
   { key: 'dob', label: 'Date of Birth', aliases: ['dob', 'date of birth', 'birthday', 'birth date'] },
   { key: 'gender', label: 'Gender', aliases: ['gender', 'sex'] },
+  // Before the plan field: a header like "Plan Expiry" must not be taken for the plan's name.
+  { key: 'membershipEnd', label: 'Expiry Date', aliases: ['expiry date', 'expiry', 'expiration date', 'expires', 'expires on', 'end date', 'membership end', 'plan end', 'valid till', 'valid until', 'valid upto'] },
   { key: 'membershipPlanName', label: 'Membership Plan', aliases: ['plan', 'membership plan', 'package', 'plan name'] },
   { key: 'membershipStart', label: 'Start Date', aliases: ['start date', 'membership start', 'join date', 'joining date', 'start'] },
 ];
@@ -58,12 +60,38 @@ const GENDER_MAP = {
   'prefer not to say': 'prefer_not_say', prefer_not_say: 'prefer_not_say',
 };
 
-export const normalizeDate = (value) => {
-  if (!value) return undefined;
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return value.trim();
-  const d = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(d.getTime()) ? undefined : dateOnly(d);
+const realDay = (y, m, d) => {
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 };
+const isoDay = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+/**
+ * A spreadsheet date as YYYY-MM-DD, or undefined when it cannot be read. Typed dates are read DAY first
+ * (05/06/2026 is 5 June, as in India), never month first, and an impossible day (31/02, 13th month) is refused
+ * instead of being guessed. Real Excel date cells arrive as Date objects and are exact.
+ */
+export const normalizeDate = (value) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? undefined : dateOnly(value);
+  const text = String(value).trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+  if (m) return realDay(+m[1], +m[2], +m[3]) ? isoDay(+m[1], +m[2], +m[3]) : undefined;
+  m = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$/.exec(text);
+  if (m) {
+    const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+    return realDay(y, +m[2], +m[1]) ? isoDay(y, +m[2], +m[1]) : undefined;
+  }
+  // "5 Jan 2026", "January 5, 2026": only text that names its month, so a stray number is never taken for a date
+  if (/[a-z]{3}/i.test(text)) {
+    const d = new Date(text);
+    if (!Number.isNaN(d.getTime())) return dateOnly(d);
+  }
+  return undefined;
+};
+
+/** A date cell that has something in it which could not be read as a date. */
+export const badDate = (raw, parsed) => !isBlank(raw) && parsed === undefined;
 
 /**
  * One file row as the API wants it. `planName` stays alongside so the screen can tell which rows
@@ -97,13 +125,19 @@ export const buildRow = (rawRow, targets, { plans, batchPlanId, fields, planMap 
     gender: isBlank(cell.gender) ? undefined : GENDER_MAP[norm(cell.gender)],
     membershipPlanId: plan?._id,
     membershipStart: normalizeDate(cell.membershipStart),
+    membershipEnd: normalizeDate(cell.membershipEnd),
+    // Which date cells could not be read: the row is held back and says so, never imported with a guessed date.
+    dateProblem: [
+      badDate(cell.membershipStart, normalizeDate(cell.membershipStart)) && 'Start Date',
+      badDate(cell.membershipEnd, normalizeDate(cell.membershipEnd)) && 'Expiry Date',
+    ].filter(Boolean).join(', ') || undefined,
     emergencyContact: emergencyName || emergencyPhone ? { name: emergencyName, phone: emergencyPhone } : undefined,
     customFields: Object.keys(custom).length ? custom : undefined,
     planName,
   };
 };
 
-export const toPayload = ({ planName, ...row }) => row;
+export const toPayload = ({ planName, ...row }) => row; // dateProblem goes along: the server refuses that row and says why
 
 /** Digits only, last 10 when longer: "+91 98765 43210" and "9876543210" are one number. */
 export const phoneKey = (phone) => {

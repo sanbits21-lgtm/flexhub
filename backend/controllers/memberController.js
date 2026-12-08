@@ -240,6 +240,8 @@ exports.bulkCreate = async (req, res) => {
   // Opt-in so older clients keep their behaviour: skip a row whose phone already belongs to a
   // member of this gym, or repeats an earlier row of the same file.
   const skipDuplicatePhones = req.body.skipDuplicatePhones === true;
+  // Opt-out too: a gym moving its existing members over has already been paid, so no new payment should appear in its revenue.
+  const recordPayments = req.body.recordPayments !== false;
   const knownPhones = skipDuplicatePhones ? await existingPhones(req.body.tenantId) : new Map();
   const importedPhones = new Map();
 
@@ -261,7 +263,17 @@ exports.bulkCreate = async (req, res) => {
         ? { name: String(row.emergencyContact.name || '').trim() || undefined, phone: String(row.emergencyContact.phone || '').trim() || undefined }
         : undefined;
 
-      const start = row.membershipStart ? new Date(row.membershipStart) : new Date();
+      if (row.dateProblem) throw new Error(`${String(row.dateProblem).slice(0, 60)} could not be read as a date`);
+      // An unreadable date fails its row with a clear message; it must never quietly turn into "today".
+      const given = (v) => (v === undefined || v === null || v === '' ? null : new Date(v));
+      const givenStart = given(row.membershipStart);
+      const givenEnd = given(row.membershipEnd);
+      if (givenStart && Number.isNaN(givenStart.getTime())) throw new Error(`Start date "${String(row.membershipStart).slice(0, 30)}" is not a valid date`);
+      if (givenEnd && Number.isNaN(givenEnd.getTime())) throw new Error(`Expiry date "${String(row.membershipEnd).slice(0, 30)}" is not a valid date`);
+      const today = new Date();
+      // With only an expiry date (an existing member), the membership is taken to have started no later than that day.
+      const start = givenStart || (givenEnd && givenEnd < today ? givenEnd : today);
+      if (givenEnd && givenEnd < start) throw new Error('Expiry date is before the start date');
       let membershipPlanId;
       let plan;
       let end;
@@ -273,6 +285,8 @@ exports.bulkCreate = async (req, res) => {
         membershipPlanId = plan._id;
         end = addPlanDuration(start, plan.durationUnit);
       }
+      // The file's own expiry date wins over start + plan length: it is what the member was actually promised.
+      if (givenEnd) end = givenEnd;
 
       // Date.now() alone can collide across rows in the same millisecond inside a tight
       // loop (unlike single create, which is always one HTTP request at a time); the row
@@ -303,7 +317,7 @@ exports.bulkCreate = async (req, res) => {
       // never did. Defaults to the plan's list price, cash, paid — same as the
       // single-member flow's default before any discount is applied; bulk import has no
       // per-row discount/amount override (that's a future column, not part of this).
-      if (plan) {
+      if (plan && recordPayments) {
         await MemberPayment.create({
           tenantId: req.body.tenantId,
           branchId,

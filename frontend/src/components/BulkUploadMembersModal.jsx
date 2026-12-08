@@ -52,6 +52,7 @@ export default function BulkUploadMembersModal({
   const [batchDraft, setBatchDraft] = useState(null); // a plan being created for everyone: { name, durationUnit, price, busy, error }
   const [existing, setExisting] = useState({ rows: new Map(), failed: false }); // row index -> name of the member who has that phone
   const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [existingMembers, setExistingMembers] = useState(false); // these people already paid their gym: record no new payments
   const [submitting, setSubmitting] = useState(false);
   const [importError, setImportError] = useState('');
   const [result, setResult] = useState(null);
@@ -68,7 +69,7 @@ export default function BulkUploadMembersModal({
   const reset = () => {
     setStep('upload'); setFileName(''); setHeaders([]); setRawRows([]); setTargets([]); setFieldDraft(null);
     setPlanDrafts({}); setPlanChoices({}); setBatchPlanId(''); setBatchDraft(null); setExisting({ rows: new Map(), failed: false });
-    setSkipDuplicates(true); setResult(null); setParseError(''); setImportError('');
+    setSkipDuplicates(true); setExistingMembers(false); setResult(null); setParseError(''); setImportError('');
     setTables([]); setIncluded({}); setTableBranch({}); setQueue([]); setQi(0); setDone([]);
   };
   const handleClose = () => {
@@ -160,6 +161,7 @@ export default function BulkUploadMembersModal({
   const phoneMapped = targets.includes('phone');
   const repeats = useMemo(() => repeatedInFile(rows), [rows]);
   const incomplete = useMemo(() => rows.reduce((n, r) => n + (!r.name || !r.phone ? 1 : 0), 0), [rows]);
+  const badDates = useMemo(() => rows.reduce((n, r) => n + (r.name && r.phone && r.dateProblem ? 1 : 0), 0), [rows]);
 
   // Which rows already belong to a member of this gym, asked of the server (debounced: the
   // mapping can change many times while someone is choosing columns).
@@ -245,9 +247,9 @@ export default function BulkUploadMembersModal({
   const tooMany = rows.length > MAX_ROWS;
   const planBlocked = undecided.length > 0 || filePlans.some((fp) => planChoices[fp.key] === NEW_PLAN && !planMap[fp.key]);
   const skipped = skipDuplicates ? duplicateRows.size : 0;
-  const willImport = Math.max(0, rows.length - skipped - incomplete);
+  const willImport = Math.max(0, rows.length - skipped - incomplete - badDates);
   const payments = useMemo(
-    () => paymentSummary(rows, branchPlans, (r, i) => r.name && r.phone && !(skipDuplicates && duplicateRows.has(i))),
+    () => paymentSummary(rows, branchPlans, (r, i) => r.name && r.phone && !r.dateProblem && !(skipDuplicates && duplicateRows.has(i))),
     [rows, branchPlans, skipDuplicates, duplicateRows],
   );
   const canImport = !submitting && missingRequired.length === 0 && !tooMany && !planBlocked && !fieldDraft && !batchDraft && willImport > 0;
@@ -256,7 +258,7 @@ export default function BulkUploadMembersModal({
     setSubmitting(true);
     setImportError('');
     try {
-      const { data } = await membersAPI.bulkCreate({ branchId, members: rows.map(toPayload), skipDuplicatePhones: skipDuplicates });
+      const { data } = await membersAPI.bulkCreate({ branchId, members: rows.map(toPayload), skipDuplicatePhones: skipDuplicates, recordPayments: !existingMembers });
       setResult(data);
       setDone((prev) => [...prev, { label: queue[qi]?.label || fileName, branchName: branchName(branchId), result: data }]);
       setStep('result');
@@ -542,16 +544,25 @@ export default function BulkUploadMembersModal({
                 )}
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                {payments.count > 0
+                {payments.count > 0 && existingMembers
+                  ? 'These are existing members: no payments are recorded, so your revenue does not change.'
+                  : payments.count > 0
                   ? <>This import records <span className="font-medium">{payments.count}</span> cash payment{payments.count === 1 ? '' : 's'} totalling <span className="font-medium">{rupees(payments.total)}</span>, one for each member who gets a plan, at the plan's price. Check the plans above are right before importing.</>
                   : 'No member gets a plan, so no payments are recorded.'}
               </p>
+              {payments.count > 0 && (
+                <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 mt-2">
+                  <input type="checkbox" checked={existingMembers} onChange={(e) => setExistingMembers(e.target.checked)} className="mt-1" />
+                  These are my existing members who already paid: do not record new payments (keeps your revenue reports right)
+                </label>
+              )}
           </section>
 
           {/* Checks before anything is written */}
           <section aria-label="Checks">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">3. Check</h3>
             <ul className="text-xs space-y-1">
+              {badDates > 0 && <li role="alert" className="text-red-600 dark:text-red-400">{badDates} row(s) have a date that could not be read (shown in the Note column) and will be skipped. Dates should look like 31/01/2026 (day first) or 2026-01-31.</li>}
               {incomplete > 0 && <li className="text-amber-700 dark:text-amber-400">{incomplete} row(s) are missing a name or phone and will be skipped.</li>}
               {duplicateRows.size > 0 && (
                 <li className="text-amber-700 dark:text-amber-400">
@@ -561,7 +572,7 @@ export default function BulkUploadMembersModal({
               )}
               {existing.failed && <li className="text-gray-500 dark:text-gray-400">Could not check your existing members for duplicates. The import still skips them if you leave the box below ticked.</li>}
               {tooMany && <li role="alert" className="text-red-600 dark:text-red-400">This file has {rows.length} rows; the limit is {MAX_ROWS} per upload. Split it into smaller files.</li>}
-              {incomplete === 0 && duplicateRows.size === 0 && !tooMany && phoneMapped && <li className="text-green-700 dark:text-green-400">No problems found.</li>}
+              {incomplete === 0 && badDates === 0 && duplicateRows.size === 0 && !tooMany && phoneMapped && <li className="text-green-700 dark:text-green-400">No problems found.</li>}
             </ul>
             {(duplicateRows.size > 0 || existing.failed) && (
               <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 mt-2">
@@ -591,7 +602,7 @@ export default function BulkUploadMembersModal({
                 <tbody className="text-gray-700 dark:text-gray-200">
                   {previewRows.map((raw, i) => {
                     const row = rows[i];
-                    const note = !row.name || !row.phone ? 'Missing name or phone' : skipDuplicates && duplicateRows.has(i) ? `Skipped: ${duplicateRows.get(i)}` : '';
+                    const note = !row.name || !row.phone ? 'Missing name or phone' : row.dateProblem ? `Unreadable date: ${row.dateProblem}` : skipDuplicates && duplicateRows.has(i) ? `Skipped: ${duplicateRows.get(i)}` : '';
                     return (
                       <tr key={i} className="border-t border-gray-200 dark:border-gray-700">
                         <td className="px-2 py-1 text-gray-400">{i + 1}</td>
