@@ -10,3 +10,4 @@ backend/uploads/
 backups/
 e2e/demo/
 e2e/qa/
+rclone.conf

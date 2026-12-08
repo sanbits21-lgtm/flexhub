@@ -16,3 +16,4 @@ Caddyfile
 **/vite.qa.config.js
 docker/
 backups
+rclone.conf

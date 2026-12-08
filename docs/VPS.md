@@ -113,7 +113,18 @@ Old ones are deleted after `BACKUP_KEEP_DAYS` (14).
 
 Run one now: `docker compose --env-file .env.docker exec backup /backup.sh once`
 
-**Copy them off the server.** Simplest: from your own computer, a daily `rsync`/`scp`:
+**Copy them off the server, automatically.** The `offsite` container uploads every new backup to a bucket or another machine
+with [rclone](https://rclone.org) (Cloudflare R2, Backblaze B2, S3, Google Drive, SFTP) and removes copies older than `OFFSITE_KEEP_DAYS` (30).
+1. Create the remote once. On the server: `docker run --rm -it -v "$PWD:/config" rclone/rclone config` and follow the questions
+   (for R2/B2/S3 choose that type and paste the bucket's access keys). This writes `rclone.conf` in the current folder, next to the compose file.
+   Backups hold your members' personal data, so also add an rclone **crypt** remote on top (same wizard, type `crypt`) and
+   use that one: keep its password somewhere safe, without it the backups cannot be read.
+2. In `.env.docker` set `OFFSITE_REMOTE=name:bucket/fitzyclub` (the remote's name from step 1) and add `offsite` to `COMPOSE_PROFILES`
+   (for example `COMPOSE_PROFILES=localdb,offsite`).
+3. `docker compose --env-file .env.docker up -d`, then test: `docker compose --env-file .env.docker exec offsite /bin/sh /offsite.sh once`
+   (needs one backup to exist: run `exec backup /backup.sh once` first). Check the files appear in the bucket.
+4. `backups/OFFSITE_OK` matches `backups/LAST_OK` when the latest backup is safely off the server; check that in your monitoring routine.
+Without the container, a manual copy from your own computer works too, from a daily `rsync`/`scp`:
 ```bash
 rsync -az root@YOUR_SERVER_IP:/root/fitzyclub/backups/ ~/fitzyclub-backups/
 ```

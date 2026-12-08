@@ -148,6 +148,25 @@ services:
     mem_limit: 256m
     logging: *logs
 
+  # Copies each new backup off the server. Off by default: turn it on with COMPOSE_PROFILES=localdb,offsite (or just offsite when
+  # using Atlas) after creating rclone.conf and setting OFFSITE_REMOTE. See docs/VPS.md > Backups.
+  offsite:
+    image: rclone/rclone:1.68
+    profiles: [offsite]
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/offsite.sh"]
+    environment:
+      OFFSITE_REMOTE: ${OFFSITE_REMOTE:-}
+      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-30}
+      RCLONE_CONFIG: /config/rclone.conf
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes:
+      - ./docker/offsite.sh:/offsite.sh:ro
+      - ${RCLONE_CONF:-./rclone.conf}:/config/rclone.conf:ro # your remote's login; never committed (see .gitignore)
+      - ${BACKUP_DIR:-./backups}:/backups # writes only a small OFFSITE_OK marker here
+    mem_limit: 128m
+    logging: *logs
+
 volumes:
   mongo-data:
   uploads:
