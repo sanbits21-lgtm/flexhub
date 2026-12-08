@@ -8,3 +8,5 @@ build/
 backend/uploads/
 .env.docker
 backups/
+e2e/demo/
+e2e/qa/
