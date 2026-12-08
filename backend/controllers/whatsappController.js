@@ -445,7 +445,10 @@ exports.hookReceive = async (req, res) => {
   if (!cfg) return res.status(404).end();
 
   // With the app secret saved, only a body signed by Meta is believed.
+  // Without it anyone who learns the hook address could forge receipts or a member's "STOP", so an unsigned gym is refused
+  // (WHATSAPP_ALLOW_UNSIGNED=on keeps the old behaviour for a server that cannot ask its gyms to add the secret yet).
   const secret = cfg.appSecretEnc ? decrypt(cfg.appSecretEnc) : null;
+  if (!secret && String(process.env.WHATSAPP_ALLOW_UNSIGNED || '').toLowerCase() !== 'on') return res.status(401).end();
   if (secret) {
     const given = String(req.get('x-hub-signature-256') || '');
     const expected = `sha256=${crypto.createHmac('sha256', secret).update(req.rawBody || Buffer.alloc(0)).digest('hex')}`;

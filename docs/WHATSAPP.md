@@ -25,7 +25,7 @@ Platform admin: switch **WhatsApp bulk messages** on for the gym in Workspace. T
 3. **Consent:** confirm that the members agreed to be messaged. Nothing is sent until this is ticked.
 4. **Test:** send a test message to your own number.
 5. **Send:** choose *ending soon* or *already ended*, the window, and the branch. *See who will get it* shows the number and who is left out, then *Send*.
-6. **Delivery updates (optional):** paste the callback URL and verify token into the Meta app's webhook settings. The log then shows delivered and read, and a member who replies **STOP** is never messaged again. Paste the app secret to have every callback checked against Meta's signature.
+6. **Delivery updates (needs the app secret):** paste the callback URL and verify token into the Meta app's webhook settings. The log then shows delivered and read, and a member who replies **STOP** is never messaged again. Paste the app secret too: every callback is checked against Meta's signature, and callbacks from a gym that has not saved it are refused (`WHATSAPP_ALLOW_UNSIGNED=on` lifts that, not recommended).
 
 A branch manager can send for their own branch and read the log, but cannot connect the account or see the setup token.
 

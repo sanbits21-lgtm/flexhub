@@ -1,4 +1,6 @@
 const crypto = require('crypto');
+// Most scenarios below post unsigned callbacks; the one that checks the default turns this off again.
+process.env.WHATSAPP_ALLOW_UNSIGNED = 'on';
 const {
   app, request, connect, disconnect, seedTenant, createMember, auth,
 } = require('./helpers');
@@ -459,6 +461,17 @@ describe('what WhatsApp tells us back', () => {
     expect((await post(sign('meta-app-secret'))).status).toBe(200);
     expect((await WhatsAppMessage.findById(m._id)).status).toBe('read');
     await request(app).put('/api/whatsapp/config').set(auth(A.adminToken)).send({ appSecret: null });
+  });
+
+  it('refuses callbacks for a gym that has not saved its app secret', async () => {
+    const prev = process.env.WHATSAPP_ALLOW_UNSIGNED;
+    delete process.env.WHATSAPP_ALLOW_UNSIGNED;
+    try {
+      const m = await WhatsAppMessage.create({ tenantId: A.tenant._id, kind: 'expiring', status: 'sent', waMessageId: 'wamid.UNSIGNED' });
+      const r = await request(app).post(hook).send({ entry: [{ changes: [{ value: { statuses: [{ id: 'wamid.UNSIGNED', status: 'read' }] } }] }] });
+      expect(r.status).toBe(401);
+      expect((await WhatsAppMessage.findById(m._id)).status).toBe('sent');
+    } finally { process.env.WHATSAPP_ALLOW_UNSIGNED = prev; }
   });
 
   it('is acknowledged but ignored when the gym\'s switch is off', async () => {
