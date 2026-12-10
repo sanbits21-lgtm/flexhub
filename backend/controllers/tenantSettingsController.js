@@ -6,7 +6,7 @@ const { resolveFeatures } = require('../utils/features');
 const { MAX_FIELDS, cleanLabel, cleanType, uniqueKey } = require('../utils/memberFields');
 const { getSettings } = require('../utils/platformSettings');
 const { cleanAddress, resolveMemberAppLink, fill } = require('../utils/memberAppLink');
-const { changeSlug, cleanBrandColor, cleanGradientAngle, brandColors, cleanLogoUrl, publicBrand, baseDomain, REDIRECT_DAYS } = require('../utils/subdomain');
+const { changeSlug, cleanBrandColor, cleanGradientAngle, cleanTheme, brandColors, cleanLogoUrl, publicBrand, baseDomain, REDIRECT_DAYS } = require('../utils/subdomain');
 const { MAX_PHOTO_BYTES, sniffImage, imageSize, storePhoto, removePhotoFile, sendPhoto } = require('../utils/photos');
 
 const LOGO_FOLDER = 'tenant-logos';
@@ -205,11 +205,12 @@ exports.publicLogo = async (req, res) => {
 exports.updateBranding = async (req, res) => {
   const tenant = await Tenant.findById(req.scope.tenantId);
   if (!tenant) return res.status(404).json({ message: 'Tenant not found' });
-  const { color, color2, gradientAngle, logoUrl, displayName, tagline, slug } = req.body || {};
+  const { color, color2, gradientAngle, theme, logoUrl, displayName, tagline, slug } = req.body || {};
 
   if (color !== undefined) tenant.brand.color = cleanBrandColor(color);
   if (color2 !== undefined) tenant.brand.color2 = cleanBrandColor(color2);
   if (gradientAngle !== undefined) tenant.brand.gradientAngle = cleanGradientAngle(gradientAngle);
+  if (theme !== undefined) tenant.brand.theme = cleanTheme(theme, tenant.brand.theme?.toObject ? tenant.brand.theme.toObject() : tenant.brand.theme);
   if (logoUrl !== undefined) tenant.brand.logoUrl = cleanLogoUrl(logoUrl);
   if (displayName !== undefined) {
     if (typeof displayName !== 'string' || displayName.trim().length > 40) return res.status(400).json({ message: 'The name must be 40 characters or fewer.' });

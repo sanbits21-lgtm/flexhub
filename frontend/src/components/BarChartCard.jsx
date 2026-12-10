@@ -1,13 +1,13 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useTheme } from '../context/ThemeContext';
 import { useChartColors } from '../utils/chartColors';
-import { CHART_INK } from '../utils/chartInk';
+import { chartInk } from '../utils/chartInk';
 import Widget from './Widget';
 import { card, heading } from './ui';
 
 export default function BarChartCard({ title, data, dataKey, xKey = 'month', valueFormatter, height = 220, fill = false, className = '' }) {
   const { theme } = useTheme();
-  const ink = CHART_INK[theme];
+  const ink = chartInk(theme);
   const { accent } = useChartColors(); // one series to a chart, so it wears the gym's colour
   const fmt = valueFormatter || ((v) => v);
   const chart = (

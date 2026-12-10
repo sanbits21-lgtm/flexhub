@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import axios from 'axios';
-import { applyAccent } from '../utils/brand';
+import { applyAccent, applyTheme } from '../utils/brand';
 
 const BrandContext = createContext({ brand: null, unknownGym: false, setBrand: () => {} });
 
@@ -14,6 +14,7 @@ export function BrandProvider({ children }) {
   const setBrand = useCallback((b) => {
     setBrandState(b || null);
     applyAccent(b?.color, b?.color2, b?.gradientAngle);
+    applyTheme(b?.theme);
     document.title = b?.name || 'FitzyClub';
   }, []);
 

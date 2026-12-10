@@ -18,7 +18,7 @@ export function useChartColors() {
       dark,
       accent: dark ? asRgb(css.getPropertyValue('--accent'), '150 217 71') : asRgb(css.getPropertyValue('--accent-strong'), '63 106 0'),
       danger: dark ? '#FF6B7A' : '#DC4A56',
-      dotRing: dark ? '#191D13' : '#FFFFFF',
+      dotRing: asRgb(css.getPropertyValue(dark ? '--gray-800' : '--white'), dark ? '25 29 19' : '255 255 255'),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme, brand]);

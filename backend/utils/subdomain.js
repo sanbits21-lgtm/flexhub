@@ -84,6 +84,30 @@ const cleanBrandColor = (value) => {
   return hex;
 };
 
+// Page colours: a background and a text colour for each theme. Text must stay readable on its background (4.5:1), so a gym cannot
+// pick, say, grey on grey and lock its own staff and members into an unreadable app. Both colours of a theme are set together or not at all.
+const THEME_KEYS = ['darkBg', 'darkFg', 'darkCard', 'lightBg', 'lightFg', 'lightCard'];
+const cleanThemeHex = (value, label) => {
+  if (value === '' || value === null || value === undefined) return '';
+  const hex = String(value).trim().toUpperCase();
+  if (!/^#[0-9A-F]{6}$/.test(hex)) throw new BadRequest(`${label} must look like #112233.`);
+  return hex;
+};
+const cleanTheme = (patch, current = {}) => {
+  const out = {};
+  THEME_KEYS.forEach((k) => { out[k] = patch && patch[k] !== undefined ? cleanThemeHex(patch[k], 'A page colour') : current[k] || ''; });
+  [['dark', 'dark theme'], ['light', 'light theme']].forEach(([m, name]) => {
+    const [bg, fg] = [out[`${m}Bg`], out[`${m}Fg`]];
+    if (!!bg !== !!fg) throw new BadRequest(`For the ${name}, set both the background and the text colour, or neither.`);
+    if (bg && contrast(bg, fg) < 4.5) throw new BadRequest(`In the ${name}, the text colour is too close to the background to read. Pick colours that contrast more.`);
+    // The card colour (panels, tables, pop-ups) is optional; when set, text must be readable on it too.
+    const card = out[`${m}Card`];
+    if (card && !bg) throw new BadRequest(`For the ${name}, set the background and text colour before a card colour.`);
+    if (card && contrast(card, fg) < 4.5) throw new BadRequest(`In the ${name}, the text colour is too close to the card colour to read. Pick colours that contrast more.`);
+  });
+  return out;
+};
+
 const cleanLogoUrl = (value) => {
   if (value === '' || value === null || value === undefined) return '';
   const url = String(value).trim();
@@ -103,6 +127,8 @@ const brandColors = (tenant) => ({
   // A gradient needs a start colour too; without one the second colour is ignored.
   color2: tenant.brand?.color ? tenant.brand?.color2 || '' : '',
   gradientAngle: tenant.brand?.gradientAngle || 135,
+  // Only present when the gym chose page colours, so the default look costs nothing extra on every page load.
+  ...(THEME_KEYS.some((k) => tenant.brand?.theme?.[k]) ? { theme: Object.fromEntries(THEME_KEYS.map((k) => [k, tenant.brand.theme[k] || ''])) } : {}),
 });
 
 // The logo to show: an uploaded one (served by /api/public/logo, the file name doubles as a cache-buster) wins over a pasted link.
@@ -118,4 +144,4 @@ const publicBrand = (tenant) => ({
   customBrand: !!(tenant.brand?.displayName || tenant.brand?.logoFile || tenant.brand?.logoUrl),
 });
 
-module.exports = { logoOf, cleanSlug, changeSlug, isSlugFree, labelFromHost, baseDomain, cleanBrandColor, cleanGradientAngle, brandColors, cleanLogoUrl, publicBrand, REDIRECT_DAYS, RESERVED };
+module.exports = { logoOf, cleanSlug, changeSlug, isSlugFree, labelFromHost, baseDomain, cleanBrandColor, cleanGradientAngle, cleanTheme, brandColors, cleanLogoUrl, publicBrand, REDIRECT_DAYS, RESERVED };

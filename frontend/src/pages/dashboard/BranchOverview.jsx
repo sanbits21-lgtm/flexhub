@@ -11,7 +11,7 @@ import { useBrand } from '../../context/BrandContext';
 import { useFeature } from '../../hooks/useFeature';
 import { useTheme } from '../../context/ThemeContext';
 import { useChartColors } from '../../utils/chartColors';
-import { CHART_INK } from '../../utils/chartInk';
+import { chartInk } from '../../utils/chartInk';
 import { renewalMessage } from '../../utils/renewalReminder';
 import { whatsappLink } from '../../utils/welcomeCard';
 import DashboardHeading, { todayText } from '../../components/DashboardHeading';
@@ -94,7 +94,7 @@ function Performance({ attendance, isToday, date, branchId, stamp }) {
   const [metric, setMetric] = useState('attendance');
   const [range, setRange] = useState('today');
   const { theme } = useTheme();
-  const ink = CHART_INK[theme];
+  const ink = chartInk(theme);
   const chart = useChartColors();
   const money = metric === 'revenue';
   const revenue = useRevenue(money, range, date, branchId, stamp);

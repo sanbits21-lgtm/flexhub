@@ -89,6 +89,29 @@ describe('branding and changing the address', () => {
     expect(res.body).toMatchObject({ slug: a.tenant.slug, baseDomain: BASE, canChangeAddress: false });
     expect((await request(app).get('/api/tenant-settings/branding').set(auth(a.managerToken))).status).toBe(403);
   });
+  it('saves page colours per theme, hands them to the public look, and refuses unreadable or half-set pairs', async () => {
+    const ok = await put(a.adminToken, { theme: { darkBg: '#101820', darkFg: '#f0f0f0' } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.brand.theme).toEqual({ darkBg: '#101820', darkFg: '#F0F0F0', darkCard: '', lightBg: '', lightFg: '', lightCard: '' });
+    expect(ok.body.public.theme.darkBg).toBe('#101820');
+    // Setting the light pair later keeps the dark one.
+    const both = await put(a.adminToken, { theme: { lightBg: '#FFF8EE', lightFg: '#2B1B10' } });
+    expect(both.body.brand.theme).toMatchObject({ darkBg: '#101820', lightBg: '#FFF8EE' });
+    expect((await put(a.adminToken, { theme: { lightFg: '#FFFFFF' } })).status).toBe(400); // white on cream
+    expect((await put(a.adminToken, { theme: { lightBg: '#FFFFFF', lightFg: '' } })).status).toBe(400); // half a pair
+    expect((await put(a.adminToken, { theme: { darkBg: 'red' } })).status).toBe(400);
+    const card = await put(a.adminToken, { theme: { lightCard: '#FFFFFF' } });
+    expect(card.status).toBe(200);
+    expect(card.body.public.theme.lightCard).toBe('#FFFFFF');
+    expect((await put(a.adminToken, { theme: { lightCard: '#4A3320' } })).status).toBe(400); // dark text would not read on a dark card
+    expect((await put(a.adminToken, { theme: { darkBg: '', darkFg: '', darkCard: '#222222' } })).status).toBe(400); // a card colour needs its pair
+    // Clearing both colours of a theme returns it to the default.
+    const cleared = await put(a.adminToken, { theme: { darkBg: '', darkFg: '', darkCard: '', lightBg: '', lightFg: '', lightCard: '' } });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.brand.theme).toBeUndefined();
+    expect(cleared.body.public.theme).toBeUndefined();
+  });
+
   it('saves colour, logo and tagline, and rejects unsafe values', async () => {
     const ok = await put(a.adminToken, { color: '#22D3EE', logoUrl: 'https://cdn.example.com/logo.png', tagline: 'Strong together' });
     expect(ok.status).toBe(200);

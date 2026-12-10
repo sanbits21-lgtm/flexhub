@@ -3,11 +3,15 @@ import { tenantSettingsAPI } from '../../services/api';
 import { useBrand } from '../../context/BrandContext';
 import BrandLogo from '../../components/BrandLogo';
 import { logoPngBase64 } from '../../utils/photo';
-import { accentGradientCss, inkFor, DEFAULT_ACCENT } from '../../utils/brand';
+import { LIGHT_PRESETS, DARK_PRESETS } from '../../utils/themePresets';
+import { accentGradientCss, inkFor, contrastRatio, DEFAULT_ACCENT } from '../../utils/brand';
 
 const inputClass = 'border rounded-xl px-3 py-2.5 dark:bg-gray-900 dark:border-gray-700 dark:text-gray-100 w-full';
 const labelClass = 'block text-sm text-gray-600 dark:text-gray-300 mb-1';
 const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || '');
+const THEME_KEYS = ['darkBg', 'darkFg', 'darkCard', 'lightBg', 'lightFg', 'lightCard'];
+// The look the app has with no choice made, shown in the pickers so "empty" is not a mystery.
+const THEME_DEFAULTS = { darkBg: '#11150B', darkFg: '#ECF0DF', darkCard: '#191D13', lightBg: '#F7FBEB', lightFg: '#11150B', lightCard: '#FFFFFF' };
 const DIRECTIONS = [
   { angle: 90, label: 'Left to right' },
   { angle: 135, label: 'Diagonal' },
@@ -17,14 +21,14 @@ const DIRECTIONS = [
 export default function Branding() {
   const { setBrand } = useBrand();
   const [info, setInfo] = useState(null);
-  const [form, setForm] = useState({ color: '', color2: '', gradientAngle: 135, logoUrl: '', displayName: '', tagline: '', slug: '' });
+  const [form, setForm] = useState({ color: '', color2: '', gradientAngle: 135, logoUrl: '', displayName: '', tagline: '', slug: '', darkBg: '', darkFg: '', darkCard: '', lightBg: '', lightFg: '', lightCard: '' });
   const [logoBusy, setLogoBusy] = useState(false);
   const [message, setMessage] = useState(null); // { ok, text }
   const [busy, setBusy] = useState(false);
 
   const load = (data) => {
     setInfo(data);
-    setForm({ color: data.brand.color, color2: data.brand.color2 || '', gradientAngle: data.brand.gradientAngle || 135, logoUrl: data.brand.logoUrl, displayName: data.brand.displayName || '', tagline: data.brand.tagline, slug: data.slug });
+    setForm({ color: data.brand.color, color2: data.brand.color2 || '', gradientAngle: data.brand.gradientAngle || 135, logoUrl: data.brand.logoUrl, displayName: data.brand.displayName || '', tagline: data.brand.tagline, slug: data.slug, ...Object.fromEntries(THEME_KEYS.map((k) => [k, data.brand.theme?.[k] || ''])) });
   };
   useEffect(() => { tenantSettingsAPI.getBranding().then((r) => load(r.data)); }, []);
 
@@ -33,7 +37,7 @@ export default function Branding() {
     setBusy(true);
     setMessage(null);
     try {
-      const payload = { color: form.color, color2: form.color2, gradientAngle: form.gradientAngle, logoUrl: form.logoUrl, displayName: form.displayName, tagline: form.tagline };
+      const payload = { color: form.color, color2: form.color2, gradientAngle: form.gradientAngle, logoUrl: form.logoUrl, displayName: form.displayName, tagline: form.tagline, theme: Object.fromEntries(THEME_KEYS.map((k) => [k, form[k]])) };
       if (info.canChangeAddress && form.slug !== info.slug) payload.slug = form.slug;
       const { data } = await tenantSettingsAPI.updateBranding(payload);
       load(data);
@@ -85,6 +89,17 @@ export default function Branding() {
   const logoShown = uploaded ? info.public.logoUrl : form.logoUrl;
   const previewBrand = { name: form.displayName.trim() || info.name, tagline: form.tagline, logoUrl: logoShown, customBrand: !!(form.displayName.trim() || logoShown) };
   const previewFill = accentGradientCss(form.color || DEFAULT_ACCENT, form.color2, form.gradientAngle);
+  // Both colours of a theme together, and readable: the server enforces the same rules.
+  const themeProblem = (mode, name) => {
+    const [bg, fg] = [form[`${mode}Bg`], form[`${mode}Fg`]];
+    if (!bg && !fg) return form[`${mode}Card`] ? `For the ${name}, set the background and text colour before a card colour.` : null;
+    if (!isHex(bg) || !isHex(fg)) return `For the ${name}, set both the background and the text colour, or clear both.`;
+    if (contrastRatio(bg, fg) < 4.5) return `In the ${name}, the text is too close to the background to read. Pick colours that contrast more.`;
+    const card = form[`${mode}Card`];
+    if (card && !isHex(card)) return `The card colour for the ${name} must look like #112233.`;
+    return card && contrastRatio(card, fg) < 4.5 ? `In the ${name}, the text is too close to the card colour to read. Pick colours that contrast more.` : null;
+  };
+  const problems = [themeProblem('dark', 'dark theme'), themeProblem('light', 'light theme')].filter(Boolean);
   const origin = info.baseDomain ? `https://${form.slug || 'your-gym'}.${info.baseDomain}` : null;
 
   return (
@@ -142,6 +157,57 @@ export default function Branding() {
             </div>
           )}
         </div>
+        <fieldset className="space-y-4 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+          <legend className="px-1 text-sm font-semibold text-gray-800 dark:text-gray-100">Page colours</legend>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Choose the background and the text colour for each theme. Cards, panels and pop-ups follow the background unless you pick a card colour too; lines and softer text are worked out for you. Leave both empty to keep the FitzyClub look. Members follow their own light or dark setting, so you can style both.</p>
+          {[['dark', 'Dark theme'], ['light', 'Light theme']].map(([mode, title]) => {
+            const [bg, fg] = [form[`${mode}Bg`], form[`${mode}Fg`]];
+            const shownBg = isHex(bg) ? bg : THEME_DEFAULTS[`${mode}Bg`];
+            const shownFg = isHex(fg) ? fg : THEME_DEFAULTS[`${mode}Fg`];
+            return (
+              <div key={mode} className="space-y-2">
+                <div className="text-sm font-medium text-gray-700 dark:text-gray-200">{title}</div>
+                <div role="group" aria-label={`${title} presets`} className="flex flex-wrap gap-2">
+                  {(mode === 'dark' ? DARK_PRESETS : LIGHT_PRESETS).map((p) => {
+                    const on = form[`${mode}Bg`] === p.bg && form[`${mode}Fg`] === p.fg && form[`${mode}Card`] === p.card;
+                    const swatchBg = p.bg || THEME_DEFAULTS[`${mode}Bg`];
+                    return (
+                      <button key={p.name} type="button" aria-pressed={on} onClick={() => setForm({ ...form, [`${mode}Bg`]: p.bg, [`${mode}Fg`]: p.fg, [`${mode}Card`]: p.card })}
+                        className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${on ? 'border-accent-strong font-semibold text-gray-900 dark:border-accent dark:text-gray-100' : 'border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-200'}`}>
+                        <span aria-hidden="true" className="flex h-5 w-8 overflow-hidden rounded border border-black/10">
+                          <span className="h-full w-1/2" style={{ backgroundColor: swatchBg }} />
+                          <span className="h-full w-1/2" style={{ backgroundColor: p.fg || THEME_DEFAULTS[`${mode}Fg`] }} />
+                        </span>
+                        {p.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[['Bg', 'Background', bg], ['Fg', 'Text colour', fg], ['Card', 'Cards & panels (optional)', form[`${mode}Card`]]].map(([part, label, value]) => {
+                    const key = `${mode}${part}`;
+                    return (
+                      <div key={key}>
+                        <label htmlFor={`b-${key}`} className={labelClass}>{label}</label>
+                        <div className="flex items-center gap-2">
+                          <input type="color" aria-label={`${title} ${label.toLowerCase()} picker`} value={isHex(value) ? value : THEME_DEFAULTS[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value.toUpperCase() })} className="h-11 w-14 rounded-lg bg-transparent" />
+                          <input id={`b-${key}`} placeholder={THEME_DEFAULTS[key]} value={value} onChange={(e) => setForm({ ...form, [key]: e.target.value })} className={inputClass} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div aria-hidden="true" className="rounded-xl border border-black/10 px-4 py-3 text-sm" style={{ backgroundColor: shownBg, color: shownFg }}>
+                  <strong>Sample heading</strong>
+                  <div style={{ opacity: 0.75 }}>This is how text will look on your {title.toLowerCase()} background.</div>
+                  <div className="mt-2 rounded-lg px-3 py-2" style={{ backgroundColor: isHex(form[`${mode}Card`]) ? form[`${mode}Card`] : undefined, border: '1px solid currentColor' }}>A card or panel</div>
+                </div>
+                {(bg || fg) && <button type="button" onClick={() => setForm({ ...form, [`${mode}Bg`]: '', [`${mode}Fg`]: '', [`${mode}Card`]: '' })} className="text-sm text-gray-600 dark:text-gray-300 underline">Use the default {title.toLowerCase()}</button>}
+              </div>
+            );
+          })}
+          {problems.map((p) => <p key={p} role="alert" className="text-sm text-red-700 dark:text-red-400">{p}</p>)}
+        </fieldset>
         <div>
           <label htmlFor="b-logo" className={labelClass}>Or a logo link (https) <span className="text-gray-500">{uploaded ? '(an uploaded logo is used instead)' : ''}</span></label>
           <input id="b-logo" placeholder="https://yourgym.com/logo.png" value={form.logoUrl} onChange={(e) => setForm({ ...form, logoUrl: e.target.value })} className={inputClass} />
@@ -174,7 +240,7 @@ export default function Branding() {
         </div>
 
         {message && <div role="status" className={`text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>{message.text}</div>}
-        <button type="submit" disabled={busy} className="bg-accent-strong text-white rounded px-4 py-2 dark:bg-accent dark:text-accent-ink dark:font-semibold dark:hover:bg-accent-hover disabled:opacity-50">{busy ? 'Saving...' : 'Save'}</button>
+        <button type="submit" disabled={busy || problems.length > 0} className="bg-accent-strong text-white rounded px-4 py-2 dark:bg-accent dark:text-accent-ink dark:font-semibold dark:hover:bg-accent-hover disabled:opacity-50">{busy ? 'Saving...' : 'Save'}</button>
       </form>
     </div>
   );

@@ -6,7 +6,7 @@ import { dashboardAPI } from '../services/api';
 import { useChartColors } from '../utils/chartColors';
 import { dayText, periodText, shiftDate } from '../utils/revenuePeriod';
 import Widget from './Widget';
-import { CHART_INK } from '../utils/chartInk';
+import { chartInk } from '../utils/chartInk';
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const compact = (n) => new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
@@ -19,7 +19,7 @@ const control = 'rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs te
 export default function RevenueOverview({ branchId = '', refreshKey = 0, className = '' }) {
   const { theme } = useTheme();
   const chart = useChartColors();
-  const ink = CHART_INK[theme];
+  const ink = chartInk(theme);
   const [view, setView] = useState('month');
   const [date, setDate] = useState(''); // '' = today, as the branch sees it
   const [asList, setAsList] = useState(false);

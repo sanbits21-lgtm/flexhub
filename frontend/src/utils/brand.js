@@ -70,3 +70,57 @@ export function applyAccent(hex, hex2, angle = 135) {
   root.setProperty('--accent-hover', mixWithWhite(mid, 0.25).join(' '));
   root.setProperty('--accent-ink', inkFor(hex, hex2));
 }
+
+// ---- page colours (background and text, per theme) -----------------------------------------------------------------------------
+// The whole interface is written in `gray-*` shades. Those shades are CSS variables (tailwind.config.js), so a gym that picks a
+// background and a text colour gets the full ramp between them, and every page follows without being touched.
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+
+/** Contrast ratio (1 to 21) between two #rrggbb colours. */
+export const contrastRatio = (a, b) => {
+  const [hi, lo] = [luminance(hexToRgb(a)), luminance(hexToRgb(b))].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/**
+ * The gray-50..950 ramp as rgb triplets. Dark theme: 900 is the page, 950 the menu and top bar (a little deeper), 800 cards,
+ * 700 lines, 100 the text. Light theme: 50 is the page, 200 lines, 900 the text. The shades between fade from one colour to the other.
+ */
+export const themeRamp = (bgHex, fgHex, mode, cardHex) => {
+  const [bg, fg] = [hexToRgb(bgHex), hexToRgb(fgHex)];
+  const t = mode === 'dark'
+    ? { 900: 0, 800: 0.07, 700: 0.15, 600: 0.28, 500: 0.42, 400: 0.58, 300: 0.72, 200: 0.86, 100: 1, 50: 1 }
+    : { 50: 0, 100: 0.04, 200: 0.1, 300: 0.22, 400: 0.42, 500: 0.6, 600: 0.72, 700: 0.82, 800: 0.9, 900: 1, 950: 1 };
+  const ramp = Object.fromEntries(Object.entries(t).map(([shade, k]) => [shade, mix(bg, fg, k)]));
+  if (mode === 'dark') ramp[950] = mix(bg, [0, 0, 0], 0.35);
+  // `white` is the colour of cards and panels in the light theme (bg-white) and of light-on-dark text (text-white), so no screen
+  // carries a fixed white. In the dark theme it is the text colour; a chosen card colour there replaces the gray-800 card instead.
+  if (mode === 'dark') {
+    ramp.white = fg;
+    if (isHex(cardHex)) ramp[800] = hexToRgb(cardHex);
+  } else if (isHex(cardHex)) ramp.white = hexToRgb(cardHex);
+  else ramp.white = luminance(bg) > 0.5 ? mix(bg, [255, 255, 255], 0.75) : mix(bg, fg, 0.07);
+  return ramp;
+};
+
+const rule = (selector, ramp) => `${selector}{${[...SHADES.filter((s) => ramp[s]).map((s) => `--gray-${s}:${ramp[s].join(' ')}`), `--white:${ramp.white.join(' ')}`].join(';')}}`;
+
+let themeSheet = null;
+
+/**
+ * Applies (or, with nothing chosen, removes) the gym's page colours. The selectors beat the defaults in index.css in both themes.
+ * A constructed stylesheet, not a <style> tag: the site's Content-Security-Policy refuses inline style elements, but allows styles
+ * set through the stylesheet API. (Browsers without it simply keep the default look.)
+ */
+export function applyTheme(theme) {
+  const css = [];
+  if (isHex(theme?.lightBg) && isHex(theme?.lightFg)) css.push(rule('html:not(.dark)', themeRamp(theme.lightBg, theme.lightFg, 'light', theme.lightCard)));
+  if (isHex(theme?.darkBg) && isHex(theme?.darkFg)) css.push(rule('html.dark', themeRamp(theme.darkBg, theme.darkFg, 'dark', theme.darkCard)));
+  if (typeof CSSStyleSheet === 'undefined' || !('adoptedStyleSheets' in document)) return;
+  const others = document.adoptedStyleSheets.filter((sheet) => sheet !== themeSheet);
+  if (!css.length) { themeSheet = null; document.adoptedStyleSheets = others; return; }
+  if (!themeSheet) themeSheet = new CSSStyleSheet();
+  themeSheet.replaceSync(css.join(' '));
+  document.adoptedStyleSheets = [...others, themeSheet];
+}

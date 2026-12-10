@@ -12,6 +12,11 @@ const tenantSchema = new mongoose.Schema({
     // Optional second colour: with it the accent becomes a linear gradient from `color` to `color2`.
     color2: { type: String, default: '' },
     gradientAngle: { type: Number, enum: [90, 135, 180], default: 135 },
+    // Page colours per theme, each a pair (background + text) or empty = the FitzyClub defaults. See utils/subdomain.js (cleanTheme).
+    theme: {
+      darkBg: { type: String, default: '' }, darkFg: { type: String, default: '' }, darkCard: { type: String, default: '' },
+      lightBg: { type: String, default: '' }, lightFg: { type: String, default: '' }, lightCard: { type: String, default: '' },
+    },
     logoUrl: { type: String, default: '' },
     // Name shown in place of the registered gym name (menu, login page, browser tab). Empty = the registered name.
     displayName: { type: String, trim: true, maxlength: 40, default: '' },
