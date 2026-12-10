@@ -1,3 +1,5 @@
+// These tests post callbacks without Meta's signature; the refusal of unsigned callbacks has its own test in whatsappBulk.test.js.
+process.env.WHATSAPP_ALLOW_UNSIGNED = 'on';
 const {
   app, request, connect, disconnect, seedTenant, createMember, auth,
 } = require('./helpers');
