@@ -6,9 +6,11 @@
   /* FitzyClub lime by default; BrandContext overrides these for a gym with its own colour. */
   /* --accent-strong is the accent darkened until it reads on white (text, chart lines, focus rings in the light theme). Lime itself is a
      dark-theme colour: on white it is neon and low-contrast. A gym's own colour gets its own darkened version (utils/brand.js). */
-  /* The olive-tinted gray ramp (see tailwind.config.js). Declared for both themes so a gym that restyles only one leaves the other alone. */
-  :root, .dark { --gray-50: 247 251 235; --gray-100: 236 240 223; --gray-200: 222 230 206; --gray-300: 194 202 178; --gray-400: 152 161 138; --gray-500: 101 109 88; --gray-600: 66 73 56; --gray-700: 52 58 44; --gray-800: 25 29 19; --gray-900: 17 21 11; --gray-950: 11 15 7; --white: 255 255 255; }
-  :root { --accent-strong: 63 106 0; --accent: 150 217 71; --accent-2: 150 217 71; --accent-hover: 170 230 100; --accent-ink: 30 55 0; --accent-angle: 135deg; }
+  /* Pulse: the olive-black surfaces in the dark theme (the default), warm paper and ink in the light one. A gym that restyles one theme
+     leaves the other alone (utils/brand.js). */
+  :root { --gray-50: 244 245 239; --gray-100: 236 238 229; --gray-200: 221 224 211; --gray-300: 200 204 188; --gray-400: 140 148 126; --gray-500: 84 91 74; --gray-600: 66 73 56; --gray-700: 52 58 44; --gray-800: 28 32 22; --gray-900: 20 24 15; --gray-950: 11 15 7; --white: 255 255 255; }
+  .dark { --gray-50: 247 251 235; --gray-100: 236 240 223; --gray-200: 222 230 206; --gray-300: 194 202 178; --gray-400: 152 161 138; --gray-500: 101 109 88; --gray-600: 66 73 56; --gray-700: 52 58 44; --gray-800: 28 32 22; --gray-900: 20 24 15; --gray-950: 11 15 7; --white: 255 255 255; }
+  :root { --accent-strong: 63 106 0; --accent: 182 242 60; --accent-2: 182 242 60; --accent-hover: 200 248 105; --accent-ink: 20 24 15; --accent-angle: 135deg; }
   body { @apply bg-gray-50 text-gray-900 antialiased dark:bg-gray-900 dark:text-gray-100; }
   .dark { color-scheme: dark; }
   :focus-visible { outline: 2px solid rgb(var(--accent-strong)); outline-offset: 2px; }
@@ -113,3 +115,14 @@
     display: none !important;
   }
 }
+
+/* Pulse. In the light theme a solid action is ink (the brand colour is kept for the big blocks, where it carries meaning);
+   headings use the headline face; .pulse-block is the brand-coloured surface that holds what matters right now. */
+@layer base {
+  h1, h2 { font-family: "Space Grotesk", "Geist Sans", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; }
+}
+html:not(.dark) .bg-accent-strong { background-color: rgb(var(--gray-900)); background-image: none; }
+.pulse-block { background-image: linear-gradient(var(--accent-angle), rgb(var(--accent)), rgb(var(--accent-2))); color: rgb(var(--accent-ink)); border-radius: 1.75rem; }
+.pulse-block h1, .pulse-block h2 { color: inherit; }
+.pulse-ink { background-color: rgb(var(--accent-ink)); color: rgb(var(--accent)); }
+.pulse-outline { border: 2px solid rgb(var(--accent-ink)); color: rgb(var(--accent-ink)); }

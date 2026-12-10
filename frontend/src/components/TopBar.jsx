@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock, IndianRupee, Menu, QrCode, Search, UserPlus } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, IndianRupee, QrCode, Search, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { dashboardAPI } from '../services/api';
 import UserMenu from './UserMenu';
 import BrandLogo from './BrandLogo';
 import ThemeToggle from './ThemeToggle';
+import PillNav from './PillNav';
+import { useTheme } from '../context/ThemeContext';
 import { useFeature } from '../hooks/useFeature';
 
 const STAFF_WITH_MEMBERS = ['tenant-admin', 'branch-manager'];
@@ -73,8 +75,9 @@ function Bell_({ items }) {
 // The strip across the top of every signed-in page: the menu button on a phone, the branch switcher (filled in by the screen that has
 // one), search, the two things the front desk does most, theme, notifications and the account menu. Search takes you to the members
 // list for what you typed (Ctrl+K from anywhere).
-export default function TopBar({ onMenu }) {
+export default function TopBar() {
   const { user } = useAuth();
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const input = useRef(null);
   const [query, setQuery] = useState('');
@@ -101,10 +104,10 @@ export default function TopBar({ onMenu }) {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-gray-200 bg-white/95 px-4 py-3 pt-safe backdrop-blur dark:border-gray-600 dark:bg-gray-950/95 md:px-6">
-      <button type="button" onClick={onMenu} aria-label="Open menu" className="-ml-1 rounded-lg p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 md:hidden"><Menu className="h-6 w-6" /></button>
-      <span className="min-w-0 md:hidden">
-        <BrandLogo size={30} />
+    <header className="sticky top-0 z-20 border-b border-gray-200 bg-white pt-safe dark:border-gray-700 dark:bg-gray-950">
+      <div className="flex items-center gap-3 px-4 pb-3 md:px-6">
+      <span className="min-w-0 md:mr-3">
+        <BrandLogo size={30} onDark={theme === 'dark'} />
       </span>
       <div id="topbar-branch" className="hidden empty:hidden md:block" />
 
@@ -141,6 +144,8 @@ export default function TopBar({ onMenu }) {
         {canSearch && <Bell_ items={items} />}
         <div className="sm:border-l sm:border-gray-200 sm:pl-2 sm:dark:border-gray-600"><UserMenu /></div>
       </div>
+      </div>
+      <PillNav />
     </header>
   );
 }

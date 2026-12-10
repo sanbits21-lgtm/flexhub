@@ -3,12 +3,11 @@ import { useMemberAuth } from './MemberAuth';
 import { Icon, ICONS, Loading } from './ui';
 
 const TABS = [
-  { to: '/member', label: 'Home', icon: ICONS.home, end: true },
+  { to: '/member', label: 'Today', icon: ICONS.home, end: true },
   { to: '/member/sessions', label: 'Sessions', icon: ICONS.calendar },
-  { to: '/member/workout', label: 'Workout', icon: ICONS.barbell },
-  { to: '/member/diet', label: 'Diet', icon: ICONS.nutrition },
-  { to: '/member/gym', label: 'My gym', icon: ICONS.gym },
-  { to: '/member/profile', label: 'Profile', icon: ICONS.person },
+  { to: '/member/workout', label: 'Train', icon: ICONS.barbell },
+  { to: '/member/diet', label: 'Eat', icon: ICONS.nutrition },
+  { to: '/member/profile', label: 'Me', icon: ICONS.person },
 ];
 
 // Signed-in frame: the page, and a bottom tab bar that stays put like a native app's. The bar
@@ -24,14 +23,14 @@ export default function Shell() {
       <main className="max-w-lg mx-auto pb-24">
         <Outlet />
       </main>
-      <nav aria-label="Member app" className="fixed bottom-0 inset-x-0 z-30 border-t border-gray-200 dark:border-gray-700 bg-white/95 dark:bg-gray-900/95 backdrop-blur">
-        <ul className="max-w-lg mx-auto grid grid-cols-6 pb-safe">
+      <nav aria-label="Member app" className="fixed bottom-0 inset-x-0 z-30 border-t border-gray-200 bg-white px-2 pt-2 dark:border-gray-700 dark:bg-gray-950">
+        <ul className="max-w-lg mx-auto grid grid-cols-5 gap-1 pb-safe">
           {TABS.map((t) => (
             <li key={t.to}>
               <NavLink
                 to={t.to}
                 end={t.end}
-                className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1 text-[10px] font-bold ${isActive ? 'text-gray-900 dark:text-accent' : 'text-gray-400 dark:text-gray-500'}`}
+                className={({ isActive }) => `flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold ${isActive ? 'bg-gray-900 text-white dark:bg-accent dark:text-accent-ink' : 'text-gray-500 dark:text-gray-400'}`}
               >
                 <Icon d={t.icon} className="w-6 h-6" />
                 {t.label}
