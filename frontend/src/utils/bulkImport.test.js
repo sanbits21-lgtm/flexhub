@@ -38,3 +38,21 @@ test('a row carries its own expiry date, and an unreadable date is flagged, neve
   assert.equal(bad.dateProblem, 'Expiry Date');
   assert.equal(toPayload(bad).dateProblem, 'Expiry Date'); // the server refuses the row and says why
 });
+
+import { BUILTIN_FIELDS, sampleSheetData } from './bulkImport.js';
+
+test('the sample sheet has a column for every built-in field plus the gym fields, each recognised on upload, with readable rows', () => {
+  const fields = [{ key: 'bloodGroup', label: 'Blood group', type: 'text' }];
+  const plans = [{ _id: 'p1', name: 'Monthly', durationUnit: 'month', price: 1000 }];
+  const { header, rows } = sampleSheetData({ plans, fields, today: new Date('2030-05-10T12:00:00Z') });
+  const targets = autoMapTargets(header, fields);
+  assert.deepEqual(targets.filter((t) => !t.startsWith('cf:')).sort(), BUILTIN_FIELDS.map((f) => f.key).sort());
+  assert.ok(targets.includes('cf:bloodGroup'));
+  for (const raw of rows) {
+    assert.equal(raw.length, header.length);
+    const row = buildRow(raw, targets, { plans, fields, planMap: {} });
+    assert.equal(row.dateProblem, undefined);
+    assert.ok(row.name && row.phone);
+    if (row.membershipStart && row.membershipEnd) assert.ok(row.membershipEnd > row.membershipStart);
+  }
+});

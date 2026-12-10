@@ -123,6 +123,15 @@ export default function Members() {
   const [editingId, setEditingId] = useState(null);
   const [editingBranchId, setEditingBranchId] = useState('');
   const [editForm, setEditForm] = useState(emptyEditForm);
+  const [editingName, setEditingName] = useState('');
+  const [editError, setEditError] = useState('');
+  const editRef = useRef(null);
+  // The form sits above the table: without this, pressing Edit on a row further down changed something off screen and looked dead.
+  useEffect(() => {
+    if (!editingId) return;
+    editRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    editRef.current?.querySelector('input')?.focus({ preventScroll: true });
+  }, [editingId]);
 
   const selectedPlan = plans.find((p) => p._id === form.membershipPlanId);
   // The UPI account follows the branch the member joins: the owner may give each branch its own.
@@ -379,6 +388,8 @@ export default function Members() {
 
   const startEdit = (member) => {
     setEditingId(member._id);
+    setEditingName(member.name);
+    setEditError('');
     setEditingPhone(member.phone);
     setEditingBranchId(member.branchId);
     setEditForm({
@@ -404,13 +415,19 @@ export default function Members() {
       const { data } = await membersAPI.phoneCheck({ phone: editForm.phone, excludeId: editingId }).catch(() => ({ data: { matches: [] } }));
       if (data.matches.length > 0 && !window.confirm(`${duplicatePhoneMessage(data.matches)}\n\nSave this number anyway?`)) return;
     }
-    await membersAPI.update(editingId, {
-      ...editForm,
-      customFields: payloadFromForm(memberFields, editForm.customFields, { clearBlank: true }),
-      email: editForm.email || undefined,
-      gender: editForm.gender || undefined,
-      assignedTrainerId: editForm.assignedTrainerId || null,
-    });
+    setEditError('');
+    try {
+      await membersAPI.update(editingId, {
+        ...editForm,
+        customFields: payloadFromForm(memberFields, editForm.customFields, { clearBlank: true }),
+        email: editForm.email || undefined,
+        gender: editForm.gender || undefined,
+        assignedTrainerId: editForm.assignedTrainerId || null,
+      });
+    } catch (err) {
+      setEditError(err?.response?.data?.message || 'Could not save the changes. Please try again.');
+      return;
+    }
     cancelEdit();
     load();
   };
@@ -874,8 +891,8 @@ export default function Members() {
       )}
 
       {editingId && (
-        <form onSubmit={handleUpdate} className="bg-white dark:bg-gray-800 dark:border dark:border-gray-700 p-4 rounded-2xl shadow space-y-3 border-2 border-gray-900 dark:border-gray-100">
-          <div className="text-sm text-gray-500 dark:text-gray-400">Editing member</div>
+        <form ref={editRef} onSubmit={handleUpdate} className="bg-white dark:bg-gray-800 dark:border dark:border-gray-700 p-4 rounded-2xl shadow space-y-3 border-2 border-gray-900 dark:border-gray-100">
+          <div className="text-sm text-gray-500 dark:text-gray-400">Editing member: <strong className="text-gray-900 dark:text-gray-100">{editingName}</strong></div>
           <div className="flex flex-wrap gap-3 items-end">
             <input placeholder="Name" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} required className={inputClass} />
             <input {...phoneProps} placeholder="Phone" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} required className={inputClass} />
@@ -927,6 +944,7 @@ export default function Members() {
             )}
           </div>
           <CustomFieldInputs fields={memberFields} values={editForm.customFields} onChange={(customFields) => setEditForm({ ...editForm, customFields })} className="grid grid-cols-2 sm:grid-cols-3 gap-3" />
+          {editError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{editError}</p>}
           <div className="flex gap-2">
             <button type="submit" className="bg-accent-strong text-white rounded px-4 py-2 dark:bg-accent dark:text-accent-ink dark:font-semibold dark:hover:bg-accent-hover">Save Changes</button>
             <button type="button" onClick={cancelEdit} className="border rounded px-4 py-2 dark:border-gray-600 dark:text-gray-100">Cancel</button>

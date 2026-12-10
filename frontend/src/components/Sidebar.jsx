@@ -35,7 +35,7 @@ const NAV_BY_ROLE = {
     { to: '/branches', label: 'Branches', icon: Building2 },
     { to: '/member-app-qr', label: 'Member App QR', icon: QrCode },
     { to: '/scan', label: 'Scan pass', icon: ScanLine, feature: 'features:qrCheckIn' },
-    { to: '/ratings', label: 'Ratings', icon: Star },
+    { to: '/ratings', label: 'Ratings', icon: Star, feature: 'features:ratings' },
     { to: '/equipment', label: 'Equipment', icon: Dumbbell },
     { to: '/trainers', label: 'Trainers', icon: UserCog },
     { to: '/trainer-report', label: 'Trainer Collections & Salary', icon: Wallet },
@@ -55,7 +55,7 @@ const NAV_BY_ROLE = {
     { to: '/members', label: 'Members', icon: Users },
     { to: '/member-app-qr', label: 'Member App QR', icon: QrCode },
     { to: '/scan', label: 'Scan pass', icon: ScanLine, feature: 'features:qrCheckIn' },
-    { to: '/ratings', label: 'Ratings', icon: Star },
+    { to: '/ratings', label: 'Ratings', icon: Star, feature: 'features:ratings' },
     { to: '/trainers', label: 'Trainers', icon: UserCog },
     { to: '/equipment', label: 'Equipment', icon: Dumbbell },
     { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
@@ -129,7 +129,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
               <span className={`truncate ${hideWhenSlim}`}>{link.label}</span>
             </NavLink>
           ))}
-          <div className={`pt-4 dark:hidden ${hideWhenSlim}`}><HelpCard /></div>
+          <div className={`pt-4 ${hideWhenSlim}`}><HelpCard /></div>
         </nav>
 
         <div className="space-y-3 border-t border-gray-200 p-4 dark:border-gray-600">

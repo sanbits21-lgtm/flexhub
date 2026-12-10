@@ -176,21 +176,32 @@ export const sampleValues = (rawRows, col, n = 3) => {
 
 export const suggestType = (rawRows, col) => detectType(sampleValues(rawRows, col, 50));
 
-/** A starter sheet with the gym's own plan names and extra fields as columns. */
-export const downloadSampleSheet = ({ plans, fields }) => {
+/**
+ * The starter sheet's header and example rows: every built-in column, then the gym's own extra fields. Start and expiry dates are
+ * worked out from `today`, so uploading the sample as it is never trips over a date that has since passed.
+ */
+export const sampleSheetData = ({ plans, fields, today = new Date() }) => {
   const planNames = plans.length ? plans.slice(0, 3).map((p) => p.name) : ['Monthly', 'Quarterly', 'Yearly'];
   const sampleFor = (f, i) => (f.type === 'number' ? 10 + i : f.type === 'date' ? '2026-01-15' : `${f.label} sample`);
-  const header = ['Name', 'Phone', 'Email', 'Date of Birth', 'Gender', 'Membership Plan', 'Start Date', ...fields.map((f) => f.label)];
+  const inDays = (n) => new Date(today.getTime() + n * 86400000).toISOString().slice(0, 10);
+  const header = ['Name', 'Phone', 'Email', 'Date of Birth', 'Gender', 'Membership Plan', 'Start Date', 'Expiry Date', 'Emergency contact name', 'Emergency contact phone', ...fields.map((f) => f.label)];
+  // name, phone, email, born, gender, start, expiry, emergency name, emergency phone. Blank cells show what is optional.
   const people = [
-    ['Arjun Mehta', '9876500001', 'arjun@example.com', '1994-03-12', 'Male'],
-    ['Priya Nair', '9876500002', 'priya@example.com', '1998-07-25', 'Female'],
-    ['Rahul Verma', '9876500003', '', '1990-01-05', 'Male'],
+    ['Arjun Mehta', '9876500001', 'arjun@example.com', '1994-03-12', 'Male', '', '', 'Neha Mehta', '9876500011'],
+    ['Priya Nair', '9876500002', 'priya@example.com', '1998-07-25', 'Female', inDays(-30), inDays(60), 'Anil Nair', '9876500012'],
+    ['Rahul Verma', '9876500003', '', '1990-01-05', 'Male', inDays(-10), '', '', ''],
   ];
-  const rows = people.map((p, i) => [...p, planNames[i % planNames.length], '', ...fields.map((f) => sampleFor(f, i))]);
+  const rows = people.map(([name, phone, email, born, gender, start, end, eName, ePhone], i) => [name, phone, email, born, gender, planNames[i % planNames.length], start, end, eName, ePhone, ...fields.map((f) => sampleFor(f, i))]);
+  return { header, rows };
+};
+
+export const downloadSampleSheet = ({ plans, fields }) => {
+  const { header, rows } = sampleSheetData({ plans, fields });
   const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
   ws['!cols'] = header.map((h) => ({ wch: Math.max(14, h.length + 2) }));
-  // phone as text so a leading 0 survives
-  rows.forEach((_, r) => { const c = ws[XLSX.utils.encode_cell({ r: r + 1, c: 1 })]; if (c) { c.t = 's'; c.z = '@'; } });
+  // phone numbers as text so a leading 0 survives
+  const phoneCols = [header.indexOf('Phone'), header.indexOf('Emergency contact phone')];
+  rows.forEach((_, r) => phoneCols.forEach((col) => { const c = ws[XLSX.utils.encode_cell({ r: r + 1, c: col })]; if (c) { c.t = 's'; c.z = '@'; } }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Members');
   XLSX.writeFile(wb, 'members-bulk-upload-sample.xlsx');
