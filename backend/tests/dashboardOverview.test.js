@@ -38,7 +38,8 @@ const wipe = async (t) => {
 // Joining takes a payment of its own; the money tests start from none.
 const wipeMoney = (t) => MemberPayment.deleteMany({ tenantId: t.tenant._id });
 // A tiny window right after midnight (India time) cannot be tested for "today" cards, because "a minute ago" can still be yesterday.
-const nearMidnight = () => { const p = new Date(Date.now() + 5.5 * 3600e3); const mins = p.getUTCHours() * 60 + p.getUTCMinutes(); return mins < 15 || mins > 1425; };
+// The gym's day is India time. These tests place sessions up to three hours either side of now, so they only mean something when that window stays inside one day (otherwise "today" is missing a session and they fail by clock, not by bug).
+const nearMidnight = () => { const p = new Date(Date.now() + 5.5 * 3600e3); const mins = p.getUTCHours() * 60 + p.getUTCMinutes(); return mins < 200 || mins > 1240; };
 
 beforeAll(async () => {
   await connect();
