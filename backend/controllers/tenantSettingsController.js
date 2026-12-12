@@ -50,7 +50,7 @@ exports.updateBranchAccount = async (req, res) => {
   const branch = await Branch.findOneAndUpdate(
     { _id: req.params.branchId, tenantId: req.scope.tenantId },
     { upiId, upiPaymentLink },
-    { new: true },
+    { returnDocument: 'after' },
   ).select('name upiId upiPaymentLink');
   if (!branch) return res.status(404).json({ message: 'Branch not found' });
   logAudit(req, 'UPDATE_BRANCH_PAYMENT_SETTINGS', { type: 'Branch', id: branch._id });
@@ -72,7 +72,7 @@ const memberAppLinkView = async (tenant, req) => {
 // Whether members see the rough split between men and women inside (shown only when the gym is busy: controllers/busyController.js).
 exports.setGenderSplit = async (req, res) => {
   if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ message: 'enabled must be true or false.' });
-  const tenant = await Tenant.findByIdAndUpdate(req.scope.tenantId, { showGenderSplit: req.body.enabled }, { new: true }).select('showGenderSplit');
+  const tenant = await Tenant.findByIdAndUpdate(req.scope.tenantId, { showGenderSplit: req.body.enabled }, { returnDocument: 'after' }).select('showGenderSplit');
   if (!tenant) return res.status(404).json({ message: 'Tenant not found' });
   logAudit(req, 'SET_GENDER_SPLIT', { type: 'Tenant', id: tenant._id, metadata: { enabled: tenant.showGenderSplit } });
   res.json({ showGenderSplit: tenant.showGenderSplit });
@@ -99,7 +99,7 @@ exports.updateMine = async (req, res) => {
   const tenant = await Tenant.findByIdAndUpdate(
     req.scope.tenantId,
     { upiId: upiId || '', upiPaymentLink: upiPaymentLink || '' },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('name upiId upiPaymentLink');
   if (!tenant) return res.status(404).json({ message: 'Tenant not found' });
   logAudit(req, 'UPDATE_TENANT_PAYMENT_SETTINGS', { type: 'Tenant', id: tenant._id });
@@ -130,7 +130,7 @@ exports.createMemberField = async (req, res) => {
   const updated = await Tenant.findOneAndUpdate(
     { _id: tenant._id, [`memberFields.${MAX_FIELDS - 1}`]: { $exists: false } },
     { $push: { memberFields: field } },
-    { new: true },
+    { returnDocument: 'after' },
   ).select('_id');
   if (!updated) return res.status(400).json({ message: `You can have at most ${MAX_FIELDS} custom fields.` });
   logAudit(req, 'CREATE_MEMBER_FIELD', { type: 'Tenant', id: tenant._id, metadata: { key: field.key } });

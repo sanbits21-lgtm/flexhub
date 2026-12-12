@@ -45,7 +45,7 @@ exports.approve = async (req, res) => {
   const claimed = await SubscriptionOrder.findOneAndUpdate(
     { _id: order._id, status: 'awaiting_confirmation' },
     { $set: { status: 'paid', paidAt: new Date(), receivedAmount: received, reviewedBy: req.user._id } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!claimed) return res.status(409).json({ message: 'This payment was already handled.' });
 
@@ -83,7 +83,7 @@ exports.reject = async (req, res) => {
   const order = await SubscriptionOrder.findOneAndUpdate(
     { ...req.scope, _id: req.params.id, status: 'awaiting_confirmation' },
     { $set: { status: 'rejected', rejectReason: reason, reviewedBy: req.user._id }, $unset: { utrKey: '' } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!order) return res.status(409).json({ message: 'This payment was already handled, or does not exist.' });
   const tenant = await Tenant.findById(order.tenantId);

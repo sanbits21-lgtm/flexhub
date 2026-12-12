@@ -24,7 +24,7 @@ const check = async (key) => {
 const bump = (key, now) => LoginAttempt.findOneAndUpdate(
   { key },
   { $inc: { failures: 1 }, $setOnInsert: { windowStart: now }, $set: { expiresAt: new Date(now.getTime() + KEEP_MS) } },
-  { upsert: true, new: true },
+  { upsert: true, returnDocument: 'after' },
 );
 
 /** Counts one wrong password; locks the account when it reaches the limit. */

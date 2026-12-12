@@ -104,7 +104,7 @@ exports.update = async (req, res) => {
   const branch = await Branch.findOneAndUpdate(
     { _id: req.params.id, ...req.scope },
     { name, address, phone, timezone, capacity, isActive, ...(loc.value ? { location: loc.value } : {}) },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!branch) return res.status(404).json({ message: 'Branch not found' });
   await applyPlanChanges(req.scope.tenantId, plan.ops);
@@ -116,7 +116,7 @@ exports.remove = async (req, res) => {
   const branch = await Branch.findOneAndUpdate(
     { _id: req.params.id, ...req.scope },
     { isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!branch) return res.status(404).json({ message: 'Branch not found' });
   logAudit(req, 'DEACTIVATE_BRANCH', { type: 'Branch', id: branch._id });

@@ -82,7 +82,7 @@ exports.cancel = async (req, res) => {
   const request = await RenewalRequest.findOneAndUpdate(
     { _id: req.params.id, memberId: req.member._id, status: 'awaiting_confirmation' },
     { status: 'cancelled', decidedAt: new Date() },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!request) return res.status(404).json({ message: 'Request not found' });
   logAudit(req, 'CANCEL_RENEWAL', { type: 'RenewalRequest', id: request._id });
@@ -119,7 +119,7 @@ const claim = (req, status, extra = {}) => (mongoose.isValidObjectId(req.params.
   ? RenewalRequest.findOneAndUpdate(
     { ...scoped(req), _id: req.params.id, status: 'awaiting_confirmation' },
     { status, decidedBy: req.user._id, decidedByName: req.user.name, decidedAt: new Date(), ...extra },
-    { new: true },
+    { returnDocument: 'after' },
   )
   : null);
 

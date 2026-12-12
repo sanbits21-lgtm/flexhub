@@ -40,7 +40,7 @@ exports.update = async (req, res) => {
   const classType = await ClassType.findOneAndUpdate(
     { _id: req.params.id, tenantId: req.scope.tenantId },
     { name, description, durationMinutes, defaultCapacity, isActive, branchId: branchId || null },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!classType) return res.status(404).json({ message: 'Class type not found' });
   logAudit(req, 'UPDATE_CLASS_TYPE', { type: 'ClassType', id: classType._id });
@@ -51,7 +51,7 @@ exports.remove = async (req, res) => {
   const classType = await ClassType.findOneAndUpdate(
     { _id: req.params.id, tenantId: req.scope.tenantId },
     { isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!classType) return res.status(404).json({ message: 'Class type not found' });
   logAudit(req, 'DEACTIVATE_CLASS_TYPE', { type: 'ClassType', id: classType._id });

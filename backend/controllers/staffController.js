@@ -98,7 +98,7 @@ exports.update = async (req, res) => {
   const staffMember = await User.findOneAndUpdate(
     { _id: req.params.id, ...filter },
     updateFields,
-    { new: true }
+    { returnDocument: 'after' }
   ).select('-password');
   if (!staffMember) return res.status(404).json({ message: 'Staff member not found' });
   logAudit(req, 'UPDATE_STAFF', { type: 'User', id: staffMember._id });
@@ -111,7 +111,7 @@ exports.remove = async (req, res) => {
   const staffMember = await User.findOneAndUpdate(
     { _id: req.params.id, ...filter },
     { isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!staffMember) return res.status(404).json({ message: 'Staff member not found' });
   logAudit(req, 'DEACTIVATE_STAFF', { type: 'User', id: staffMember._id });

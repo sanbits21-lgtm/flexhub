@@ -34,7 +34,7 @@ exports.update = async (req, res) => {
   const admin = await User.findOneAndUpdate(
     { _id: req.params.id, role: 'platform-admin' },
     { name, phone, isActive, managedTenantIds },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('-password');
   if (!admin) return res.status(404).json({ message: 'Platform admin not found' });
   logAudit(req, 'UPDATE_PLATFORM_ADMIN', { type: 'User', id: admin._id });
@@ -45,7 +45,7 @@ exports.remove = async (req, res) => {
   const admin = await User.findOneAndUpdate(
     { _id: req.params.id, role: 'platform-admin' },
     { isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!admin) return res.status(404).json({ message: 'Platform admin not found' });
   logAudit(req, 'DEACTIVATE_PLATFORM_ADMIN', { type: 'User', id: admin._id });

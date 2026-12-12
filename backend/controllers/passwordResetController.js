@@ -33,7 +33,7 @@ const issue = async (Model, id) => {
   const doc = await Model.findOneAndUpdate(
     { _id: id, $or: [{ passwordResetRequestedAt: { $exists: false } }, { passwordResetRequestedAt: null }, { passwordResetRequestedAt: { $lt: new Date(now.getTime() - GAP_MS) } }] },
     { $set: { passwordResetTokenHash: sha256(token), passwordResetTokenExpires: new Date(now.getTime() + RESET_MINUTES * 60000), passwordResetRequestedAt: now } },
-    { new: true },
+    { returnDocument: 'after' },
   ).select('_id').lean();
   return doc ? token : null;
 };

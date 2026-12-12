@@ -30,7 +30,7 @@ exports.update = async (req, res) => {
   const update = { $set: rest };
   if (maxMembers === null) update.$unset = { maxMembers: 1 };
   else if (maxMembers !== undefined) update.$set.maxMembers = maxMembers;
-  const pkg = await SubscriptionPackage.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+  const pkg = await SubscriptionPackage.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after', runValidators: true });
   if (!pkg) return res.status(404).json({ message: 'Package not found' });
   logAudit(req, 'UPDATE_PACKAGE', { type: 'SubscriptionPackage', id: pkg._id, metadata: { changed: Object.keys(req.body) } });
   res.json(pkg);

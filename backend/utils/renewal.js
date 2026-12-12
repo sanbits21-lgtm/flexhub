@@ -50,7 +50,7 @@ const applyRenewal = async ({ member, plan, amount, method, upiId, gatewayRef, k
     updated = await Member.findOneAndUpdate(
       filter,
       { membershipPlanId: plan._id, membershipStart: start, membershipEnd: end, membershipStatus: 'active' },
-      { new: true },
+      { returnDocument: 'after' },
     ).select('-password');
     if (!updated) throw Object.assign(new Error('Member not found'), { status: 404 });
   } catch (err) {

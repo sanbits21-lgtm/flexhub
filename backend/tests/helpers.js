@@ -17,8 +17,9 @@ const testUri = () => {
   return uri.replace(/\/([^/?]+)(\?|$)/, '/$1-test$2');
 };
 
+// Jest's sandbox cannot do the dynamic import() the MongoDB driver uses to read the OS name, and the connection is refused without it; handing the driver `os` directly avoids that. (Real servers run on plain Node and are unaffected.)
 const connect = async () => {
-  if (mongoose.connection.readyState === 0) await mongoose.connect(testUri());
+  if (mongoose.connection.readyState === 0) await mongoose.connect(testUri(), { runtimeAdapters: { os: require('os') } });
   const name = mongoose.connection.name;
   // Hard stop: everything below wipes data, so refuse to touch a non-test database.
   if (!name.endsWith('-test')) throw new Error(`Refusing to run tests against database "${name}"`);

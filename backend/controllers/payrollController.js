@@ -113,14 +113,14 @@ exports.updatePayee = async (req, res) => {
   if (b.branchId !== undefined) changes.branchId = b.branchId || null;
   if (b.monthlySalary !== undefined) changes.monthlySalary = b.monthlySalary;
   if (b.isActive !== undefined) changes.isActive = b.isActive;
-  const payee = await Payee.findOneAndUpdate({ _id: req.params.id, tenantId: req.scope.tenantId }, changes, { new: true, runValidators: true });
+  const payee = await Payee.findOneAndUpdate({ _id: req.params.id, tenantId: req.scope.tenantId }, changes, { returnDocument: 'after', runValidators: true });
   if (!payee) return res.status(404).json({ message: 'Person not found' });
   logAudit(req, 'UPDATE_PAYEE', { type: 'Payee', id: payee._id });
   res.json(payee);
 };
 
 exports.removePayee = async (req, res) => {
-  const payee = await Payee.findOneAndUpdate({ _id: req.params.id, tenantId: req.scope.tenantId }, { isActive: false }, { new: true });
+  const payee = await Payee.findOneAndUpdate({ _id: req.params.id, tenantId: req.scope.tenantId }, { isActive: false }, { returnDocument: 'after' });
   if (!payee) return res.status(404).json({ message: 'Person not found' });
   logAudit(req, 'DEACTIVATE_PAYEE', { type: 'Payee', id: payee._id });
   res.json({ message: 'Person removed from payroll' });

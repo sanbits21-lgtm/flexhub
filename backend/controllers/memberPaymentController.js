@@ -171,7 +171,7 @@ exports.update = async (req, res) => {
     // refunded money keeps counting toward the month's revenue via the paidAt aggregations.
     if (status === 'refunded') update.paidAt = null;
   }
-  const payment = await MemberPayment.findOneAndUpdate(filter, update, { new: true })
+  const payment = await MemberPayment.findOneAndUpdate(filter, update, { returnDocument: 'after' })
     .populate('memberId', 'name memberCode phone')
     .populate('membershipPlanId', 'name');
   if (!payment) return res.status(404).json({ message: 'Payment not found' });

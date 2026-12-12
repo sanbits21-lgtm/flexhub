@@ -82,7 +82,7 @@ exports.withdraw = async (req, res) => {
   const plan = await MemberPlan.findOneAndUpdate(
     { _id: req.params.planId, memberId: member._id, source: 'staff', isActive: { $ne: false } },
     { isActive: false },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!plan) return res.status(404).json({ message: 'Plan not found' });
   logAudit(req, 'WITHDRAW_MEMBER_PLAN', { type: 'Member', id: member._id, metadata: { planType: plan.type, planId: plan._id } });

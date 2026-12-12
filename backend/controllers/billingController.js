@@ -126,7 +126,7 @@ exports.getOrder = async (req, res) => {
 };
 
 exports.cancelOrder = async (req, res) => {
-  const order = await SubscriptionOrder.findOneAndUpdate({ _id: req.params.id, tenantId: req.scope.tenantId, status: 'created' }, { $set: { status: 'cancelled' } }, { new: true });
+  const order = await SubscriptionOrder.findOneAndUpdate({ _id: req.params.id, tenantId: req.scope.tenantId, status: 'created' }, { $set: { status: 'cancelled' } }, { returnDocument: 'after' });
   if (!order) return res.status(409).json({ message: 'This payment can no longer be cancelled.' });
   res.json(view(order));
 };
@@ -161,7 +161,7 @@ exports.submit = async (req, res) => {
     const claimed = await SubscriptionOrder.findOneAndUpdate(
       { _id: order._id, status: 'created' },
       { $set: { status: 'awaiting_confirmation', utr, utrKey: utr, submittedAt: new Date(), ...(proofFile ? { proofFile } : {}) } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!claimed) { await removePhotoFile(PROOF_FOLDER, proofFile); return res.status(409).json({ message: 'You already sent the transaction number.' }); }
     const tenant = await Tenant.findById(order.tenantId).select('name');

@@ -141,7 +141,7 @@ exports.checkOut = async (req, res) => {
   // buildFilter drops the member's own memberId from the scope, so without this a member
   // could check out any open record in their branch by guessing the attendance id.
   if (req.actorType === 'member') filter.memberId = req.member._id;
-  const record = await Attendance.findOneAndUpdate(filter, { checkOutAt: new Date() }, { new: true });
+  const record = await Attendance.findOneAndUpdate(filter, { checkOutAt: new Date() }, { returnDocument: 'after' });
   if (!record) return res.status(404).json({ message: 'Open attendance record not found' });
   res.json(record);
 };

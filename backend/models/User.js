@@ -48,10 +48,9 @@ userSchema.index({ role: 1 });
 // "This gym's trainers": without it the search walked every gym's trainers.
 userSchema.index({ tenantId: 1, role: 1 });
 
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
+userSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
   this.password = await passwords.hash(this.password);
-  next();
 });
 
 userSchema.methods.matchPassword = function (entered) {

@@ -45,7 +45,7 @@ exports.update = async (req, res) => {
   const equipment = await Equipment.findOneAndUpdate(
     filter,
     { name, category, purchaseDate, warrantyExpiry, status, lastServicedAt, nextServiceDue, notes },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!equipment) return res.status(404).json({ message: 'Equipment not found' });
   logAudit(req, 'UPDATE_EQUIPMENT', { type: 'Equipment', id: equipment._id });
@@ -80,7 +80,7 @@ exports.logService = async (req, res) => {
 
 exports.remove = async (req, res) => {
   const filter = { ...stripUnscoped(req), _id: req.params.id };
-  const equipment = await Equipment.findOneAndUpdate(filter, { status: 'retired' }, { new: true });
+  const equipment = await Equipment.findOneAndUpdate(filter, { status: 'retired' }, { returnDocument: 'after' });
   if (!equipment) return res.status(404).json({ message: 'Equipment not found' });
   logAudit(req, 'RETIRE_EQUIPMENT', { type: 'Equipment', id: equipment._id });
   res.json({ message: 'Equipment retired' });

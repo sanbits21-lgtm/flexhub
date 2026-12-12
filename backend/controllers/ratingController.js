@@ -71,7 +71,7 @@ exports.overview = async (req, res) => {
 const save = (member, targetType, trainerId, data) => Rating.findOneAndUpdate(
   { memberId: member._id, targetType, trainerId },
   { $set: { stars: data.stars, comment: data.comment || '', tenantId: member.tenantId, branchId: member.branchId } },
-  { upsert: true, new: true, setDefaultsOnInsert: true },
+  { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
 );
 
 exports.rateGym = async (req, res) => {

@@ -70,7 +70,8 @@ describe('changing your own password does not log you out', () => {
     const token = await login(t.trainer.email, reset.body.password);
     const change = await request(app).post('/api/auth/change-password').set(auth(token)).send({ currentPassword: reset.body.password, newPassword: 'BrandNewPass123!' });
     expect(change.status).toBe(200);
-    expect((await request(app).get('/api/auth/me').set(auth(token))).status).toBe(200);
+    // The app swaps in the fresh token it is handed. (The old one is cut off if the second ticks over between sign-in and change, which made this test pass or fail by chance.)
+    expect((await request(app).get('/api/auth/me').set(auth(change.body.token))).status).toBe(200);
   });
 });
 

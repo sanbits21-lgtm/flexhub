@@ -118,7 +118,7 @@ exports.update = async (req, res) => {
       planEndsAt: addMonths(new Date(), pkg.billingMonths || 1),
     });
   }
-  const tenant = await Tenant.findOneAndUpdate(tenantByIdFilter(req), changes, { new: true });
+  const tenant = await Tenant.findOneAndUpdate(tenantByIdFilter(req), changes, { returnDocument: 'after' });
   if (!tenant) return res.status(404).json({ message: 'Tenant not found' });
   // Platform staff may rename a gym's address at any time (the old one redirects for 90 days).
   if (slug !== undefined && await changeSlug(tenant, slug)) {
@@ -258,7 +258,7 @@ exports.suspend = async (req, res) => {
   const tenant = await Tenant.findOneAndUpdate(
     tenantByIdFilter(req),
     { billingStatus: 'suspended', isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!tenant) return res.status(404).json({ message: 'Tenant not found' });
   logAudit(req, 'SUSPEND_TENANT', { type: 'Tenant', id: tenant._id });

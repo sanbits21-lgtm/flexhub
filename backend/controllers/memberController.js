@@ -425,7 +425,7 @@ exports.update = async (req, res) => {
     }
   }
 
-  const member = await Member.findOneAndUpdate(filter, update, { new: true }).select('-password');
+  const member = await Member.findOneAndUpdate(filter, update, { returnDocument: 'after' }).select('-password');
   if (!member) return res.status(404).json({ message: 'Member not found' });
   logAudit(req, 'UPDATE_MEMBER', { type: 'Member', id: member._id });
   res.json(withDerivedStatus(member));
@@ -468,7 +468,7 @@ exports.remove = async (req, res) => {
   const filter = { ...req.scope, _id: req.params.id };
   delete filter.memberId;
   delete filter.trainerId;
-  const member = await Member.findOneAndUpdate(filter, { isActive: false }, { new: true });
+  const member = await Member.findOneAndUpdate(filter, { isActive: false }, { returnDocument: 'after' });
   if (!member) return res.status(404).json({ message: 'Member not found' });
   logAudit(req, 'DEACTIVATE_MEMBER', { type: 'Member', id: member._id });
   res.json({ message: 'Member deactivated' });
@@ -480,7 +480,7 @@ exports.addBodyMetric = async (req, res) => {
   const member = await Member.findOneAndUpdate(
     filter,
     { $push: { bodyMetrics: { date: new Date(), weightKg, heightCm, bodyFatPct, notes } } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('bodyMetrics');
   if (!member) return res.status(404).json({ message: 'Member not found' });
   res.json(member);

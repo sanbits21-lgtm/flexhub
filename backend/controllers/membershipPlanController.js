@@ -31,7 +31,7 @@ exports.update = async (req, res) => {
   if (branches.error) return res.status(400).json({ message: branches.error });
   const changes = { name, durationUnit, price, description, features, isActive };
   if (branches.ids !== undefined) changes.branchIds = branches.ids; // left alone when the request does not mention branches
-  const plan = await MembershipPlan.findOneAndUpdate({ _id: req.params.id, ...tenantOnlyFilter(req) }, changes, { new: true });
+  const plan = await MembershipPlan.findOneAndUpdate({ _id: req.params.id, ...tenantOnlyFilter(req) }, changes, { returnDocument: 'after' });
   if (!plan) return res.status(404).json({ message: 'Membership plan not found' });
   logAudit(req, 'UPDATE_MEMBERSHIP_PLAN', { type: 'MembershipPlan', id: plan._id });
   res.json(plan);
@@ -41,7 +41,7 @@ exports.remove = async (req, res) => {
   const plan = await MembershipPlan.findOneAndUpdate(
     { _id: req.params.id, ...tenantOnlyFilter(req) },
     { isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!plan) return res.status(404).json({ message: 'Membership plan not found' });
   logAudit(req, 'DEACTIVATE_MEMBERSHIP_PLAN', { type: 'MembershipPlan', id: plan._id });

@@ -76,10 +76,9 @@ memberSchema.index({ tenantId: 1, membershipStatus: 1, membershipEnd: 1 });
 memberSchema.index({ tenantId: 1, isActive: 1, createdAt: -1 });
 memberSchema.index({ tenantId: 1, branchId: 1, isActive: 1, createdAt: -1 });
 
-memberSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
+memberSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
   this.password = await passwords.hash(this.password);
-  next();
 });
 
 memberSchema.methods.matchPassword = function (entered) {
