@@ -39,7 +39,8 @@ exports.update = async (req, res) => {
   }
   const classType = await ClassType.findOneAndUpdate(
     { _id: req.params.id, tenantId: req.scope.tenantId },
-    { name, description, durationMinutes, defaultCapacity, isActive, branchId: branchId || null },
+    // The branch changes only when the request names one (an empty value means "every branch"); an edit that leaves it out must not wipe it.
+    { name, description, durationMinutes, defaultCapacity, isActive, ...('branchId' in req.body ? { branchId: branchId || null } : {}) },
     { returnDocument: 'after' }
   );
   if (!classType) return res.status(404).json({ message: 'Class type not found' });
