@@ -65,14 +65,31 @@ exports.create = async (req, res) => {
     createdBy: req.user._id,
   });
 
+  // No password given (the normal case, from the Onboard form): a random one is emailed. The owner is encouraged to change it but
+  // is not forced to. A script that passes one itself gets exactly that, with no email.
+  const generated = !admin.password;
+  const password = admin.password || require('../utils/tempPassword').generateTempPassword(12);
   const tenantAdmin = await User.create({
     name: admin.name,
     email: admin.email,
     phone: admin.phone,
-    password: admin.password,
+    password,
     role: 'tenant-admin',
     tenantId: tenant._id,
   });
+  let welcomeEmailSent = null; // null: no email was meant to go
+  if (generated) {
+    const { gymLoginUrl } = require('../utils/links');
+    welcomeEmailSent = await templated({
+      to: admin.email,
+      subject: `Welcome to FitzyClub: ${tenant.name} is ready`,
+      heading: `Welcome, ${admin.name}`,
+      body: `${tenant.name} has been set up. Sign in with this email address and the temporary password ${password}. `
+        + 'For your security, please change it after you sign in (open your profile and choose Change password), or use "Forgot password" on the sign-in page. If you did not expect this email, ignore it and tell us.',
+      buttonText: 'Sign in',
+      buttonUrl: gymLoginUrl(tenant, req),
+    });
+  }
 
   // Only for a platform-admin ALREADY scoped to specific tenants (managedTenantIds
   // non-empty) — they'd otherwise immediately lose visibility into a tenant they just
@@ -86,8 +103,9 @@ exports.create = async (req, res) => {
     await User.updateOne({ _id: req.user._id }, { $addToSet: { managedTenantIds: tenant._id } });
   }
 
-  logAudit(req, 'CREATE_TENANT', { type: 'Tenant', id: tenant._id, metadata: { tenantAdminId: tenantAdmin._id } });
-  res.status(201).json({ tenant, tenantAdmin: { ...tenantAdmin.toObject(), password: undefined } });
+  logAudit(req, 'CREATE_TENANT', { type: 'Tenant', id: tenant._id, metadata: { tenantAdminId: tenantAdmin._id, welcomeEmailSent } });
+  // The password itself is never returned. If the email did not go, use "Reset owner password" to hand one over.
+  res.status(201).json({ tenant, tenantAdmin: { ...tenantAdmin.toObject(), password: undefined }, welcomeEmailSent });
 };
 
 exports.update = async (req, res) => {

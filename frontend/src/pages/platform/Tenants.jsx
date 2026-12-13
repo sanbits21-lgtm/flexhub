@@ -10,7 +10,7 @@ import PendingApprovals from '../../components/PendingApprovals';
 
 const emptyForm = {
   name: '', slug: '', contactEmail: '', contactPhone: '', billingPlan: 'trial', maxBranches: 1,
-  admin: { name: '', email: '', phone: '', password: '' },
+  admin: { name: '', email: '', phone: '' },
 };
 
 const emptyEditForm = {
@@ -30,6 +30,7 @@ const inputClass = 'border rounded px-2 py-1 dark:bg-gray-900 dark:border-gray-6
 export default function Tenants() {
   const [tenants, setTenants] = useState([]);
   const [form, setForm] = useState(emptyForm);
+  const [created, setCreated] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState(emptyEditForm);
 
@@ -47,8 +48,9 @@ export default function Tenants() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    await tenantsAPI.create(form);
+    const res = await tenantsAPI.create(form);
     setForm(emptyForm);
+    setCreated({ name: form.name, email: form.admin.email, sent: res.data?.welcomeEmailSent !== false });
     load();
   };
 
@@ -137,9 +139,16 @@ export default function Tenants() {
           <input placeholder="Name" value={form.admin.name} onChange={(e) => setForm({ ...form, admin: { ...form.admin, name: e.target.value } })} required className={inputClass} />
           <input placeholder="Email" type="email" value={form.admin.email} onChange={(e) => setForm({ ...form, admin: { ...form.admin, email: e.target.value } })} required className={inputClass} />
           <input {...phoneProps} placeholder="Phone" value={form.admin.phone} onChange={(e) => setForm({ ...form, admin: { ...form.admin, phone: e.target.value } })} required className={inputClass} />
-          <input placeholder="Password" type="password" value={form.admin.password} onChange={(e) => setForm({ ...form, admin: { ...form.admin, password: e.target.value } })} required className={inputClass} />
         </div>
+        <p className="text-xs text-gray-500 dark:text-gray-400">A random temporary password is emailed to the admin, who is asked to change it after signing in.</p>
         <button type="submit" className="bg-accent-strong text-white rounded px-4 py-2 dark:bg-accent dark:text-accent-ink dark:font-semibold dark:hover:bg-accent-hover">Onboard Tenant</button>
+        {created && (
+          <p role="status" className={`text-sm ${created.sent ? 'text-green-700 dark:text-accent' : 'text-red-600 dark:text-red-400'}`}>
+            {created.sent
+              ? `${created.name} was created. A welcome email with a temporary password went to ${created.email}.`
+              : `${created.name} was created, but the welcome email to ${created.email} did not send. Check Platform Settings, then use "Reset owner password" to give them one.`}
+          </p>
+        )}
       </form>
 
       {editingId && (

@@ -72,6 +72,7 @@ const EXPENSE_METHODS = ['cash', 'upi', 'bank', 'cheque', 'other'];
 // holds password (and the person's name/email/phone) and `path` is where to report it.
 const withPasswordPolicy = (schema, pick, path) => schema.superRefine((value, ctx) => {
   const who = pick(value) || {};
+  if (who.password === undefined) return; // only where a password is optional (the schema says so); a required one already failed above
   const problem = checkPassword(who.password, { email: who.email, name: who.name ?? who.ownerName, phone: who.phone });
   if (problem) ctx.addIssue({ code: 'custom', path, message: problem });
 });
@@ -201,7 +202,9 @@ const schemas = {
       name: z.string().trim().min(1, 'is required'),
       email: z.string().email('must be a valid email'),
       phone,
-      password: z.string().min(8, 'must be at least 8 characters'),
+      // The Onboard form sends none: the server makes a random one and emails it.
+      // Scripts may still pass one; then nothing is emailed.
+      password: z.string().min(8, 'must be at least 8 characters').optional(),
     }),
   }).passthrough(), (v) => v.admin, ['admin', 'password']),
 
