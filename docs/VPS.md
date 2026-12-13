@@ -99,7 +99,7 @@ docker compose --env-file .env.docker logs -f app              # watch the app (
 git pull && docker compose --env-file .env.docker up -d --build   # update to the newest code (a few seconds of downtime)
 docker compose --env-file .env.docker restart app              # restart one piece
 ```
-Update safely: run a backup first (`... exec backup /backup.sh once`), then update. To go back, `git checkout` the older version and
+Update safely: run a backup first (`... exec backup bash /backup.sh once`), then update. To go back, `git checkout` the older version and
 `up -d --build` again; data is not rolled back, so read the change before you do.
 
 ## Backups
@@ -111,7 +111,7 @@ The `backup` container saves, every day at `BACKUP_HOUR` (server time), into the
 
 Old ones are deleted after `BACKUP_KEEP_DAYS` (14).
 
-Run one now: `docker compose --env-file .env.docker exec backup /backup.sh once`
+Run one now: `docker compose --env-file .env.docker exec backup bash /backup.sh once`
 
 **Copy them off the server, automatically.** The `offsite` container uploads every new backup to a bucket or another machine
 with [rclone](https://rclone.org) (Cloudflare R2, Backblaze B2, S3, Google Drive, SFTP) and removes copies older than `OFFSITE_KEEP_DAYS` (30).
@@ -122,7 +122,7 @@ with [rclone](https://rclone.org) (Cloudflare R2, Backblaze B2, S3, Google Drive
 2. In `.env.docker` set `OFFSITE_REMOTE=name:bucket/fitzyclub` (the remote's name from step 1) and add `offsite` to `COMPOSE_PROFILES`
    (for example `COMPOSE_PROFILES=localdb,offsite`).
 3. `docker compose --env-file .env.docker up -d`, then test: `docker compose --env-file .env.docker exec offsite /bin/sh /offsite.sh once`
-   (needs one backup to exist: run `exec backup /backup.sh once` first). Check the files appear in the bucket.
+   (needs one backup to exist: run `exec backup bash /backup.sh once` first). Check the files appear in the bucket.
 4. `backups/OFFSITE_OK` matches `backups/LAST_OK` when the latest backup is safely off the server; check that in your monitoring routine.
 Without the container, a manual copy from your own computer works too, from a daily `rsync`/`scp`:
 ```bash
