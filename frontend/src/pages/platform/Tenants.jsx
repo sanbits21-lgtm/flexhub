@@ -4,12 +4,12 @@ import { Link } from 'react-router-dom';
 import { packagesAPI, tenantsAPI } from '../../services/api';
 import TempPasswordDialog from '../../components/TempPasswordDialog';
 import ExtendTrialDialog from '../../components/ExtendTrialDialog';
-import { limitsLabel } from '../../utils/packages';
+import { limitsLabel, trialLabel } from '../../utils/packages';
 import DataTable from '../../components/DataTable';
 import PendingApprovals from '../../components/PendingApprovals';
 
 const emptyForm = {
-  name: '', slug: '', contactEmail: '', contactPhone: '', billingPlan: 'trial', maxBranches: 1,
+  name: '', slug: '', contactEmail: '', contactPhone: '', billingPlan: 'trial', maxBranches: 1, packageId: '',
   admin: { name: '', email: '', phone: '' },
 };
 
@@ -35,6 +35,7 @@ export default function Tenants() {
   const [editForm, setEditForm] = useState(emptyEditForm);
 
   const [packages, setPackages] = useState([]);
+  const activePackages = packages.filter((p) => p.isActive);
   const [heldPackage, setHeldPackage] = useState(''); // what the gym had when editing began
   const [heldPlanEnd, setHeldPlanEnd] = useState('');
   const [editError, setEditError] = useState('');
@@ -48,7 +49,8 @@ export default function Tenants() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    const res = await tenantsAPI.create(form);
+    const { packageId, billingPlan, maxBranches, ...rest } = form;
+    const res = await tenantsAPI.create(packageId ? { ...rest, packageId } : { ...rest, billingPlan, maxBranches });
     setForm(emptyForm);
     setCreated({ name: form.name, email: form.admin.email, sent: res.data?.welcomeEmailSent !== false });
     load();
@@ -126,13 +128,23 @@ export default function Tenants() {
           <input placeholder="Slug" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} required className={inputClass} />
           <input placeholder="Contact email" type="email" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} required className={inputClass} />
           <input placeholder="Contact phone" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} className={inputClass} />
-          <select value={form.billingPlan} onChange={(e) => setForm({ ...form, billingPlan: e.target.value })} className={inputClass}>
-            <option value="trial">Trial</option>
-            <option value="basic">Basic</option>
-            <option value="pro">Pro</option>
-            <option value="enterprise">Enterprise</option>
-          </select>
-          <input placeholder="Max branches" type="number" min="1" value={form.maxBranches} onChange={(e) => setForm({ ...form, maxBranches: Number(e.target.value) })} className={inputClass} />
+          {activePackages.length > 0 ? (
+            <select aria-label="Package" value={form.packageId} onChange={(e) => setForm({ ...form, packageId: e.target.value })} required className={`${inputClass} col-span-2`}>
+              <option value="">Choose a package</option>
+              {activePackages.map((p) => <option key={p._id} value={p._id}>{p.name} · {limitsLabel(p)} · {trialLabel(p)}</option>)}
+            </select>
+          ) : (
+            <>
+              {/* No packages set up yet: the plain plan choice, so a gym can still be created. */}
+              <select aria-label="Plan" value={form.billingPlan} onChange={(e) => setForm({ ...form, billingPlan: e.target.value })} className={inputClass}>
+                <option value="trial">Trial</option>
+                <option value="basic">Basic</option>
+                <option value="pro">Pro</option>
+                <option value="enterprise">Enterprise</option>
+              </select>
+              <input placeholder="Max branches" type="number" min="1" value={form.maxBranches} onChange={(e) => setForm({ ...form, maxBranches: Number(e.target.value) })} className={inputClass} />
+            </>
+          )}
         </div>
         <div className="text-sm text-gray-500 dark:text-gray-400 pt-2">First Tenant Admin</div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

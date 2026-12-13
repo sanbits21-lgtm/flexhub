@@ -198,6 +198,7 @@ const schemas = {
     contactEmail: z.string().email('must be a valid email'),
     contactPhone: optionalPhone,
     maxBranches: z.coerce.number().int().min(1).optional(),
+    packageId: objectId.optional(),
     admin: z.object({
       name: z.string().trim().min(1, 'is required'),
       email: z.string().email('must be a valid email'),

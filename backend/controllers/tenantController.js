@@ -60,8 +60,24 @@ exports.create = async (req, res) => {
   const slug = cleanSlug(req.body.slug);
   if (!(await isSlugFree(slug))) return res.status(409).json({ message: 'That address is already taken.' });
 
+  // A package gives the gym its limits and starts it like an approval does: a trial when the package has one, otherwise a paid
+  // period from today. Without a package the plan and branch limit typed on the form are used.
+  let terms = { billingPlan, maxBranches };
+  if (req.body.packageId) {
+    const pkg = await SubscriptionPackage.findById(req.body.packageId);
+    if (!pkg) return res.status(400).json({ message: 'That package does not exist.' });
+    const trial = pkg.trialDays > 0;
+    terms = {
+      packageId: pkg._id, packageName: pkg.name,
+      billingPlan: trial ? 'trial' : 'basic',
+      maxBranches: pkg.maxBranches, maxMembers: pkg.maxMembers ?? undefined,
+      trialEndsAt: trial ? new Date(Date.now() + pkg.trialDays * 86400000) : undefined,
+      planEndsAt: trial ? undefined : addMonths(new Date(), pkg.billingMonths || 1),
+    };
+  }
+
   const tenant = await Tenant.create({
-    name, slug, contactEmail, contactPhone, billingPlan, maxBranches,
+    name, slug, contactEmail, contactPhone, ...terms,
     createdBy: req.user._id,
   });
 
