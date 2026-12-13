@@ -9,7 +9,9 @@ const q = require('../utils/query');
 const { generateTempPassword } = require('../utils/tempPassword');
 const { phoneEditProblem } = require('../utils/phoneNumber');
 const { liftLock } = require('../utils/signInLock');
-const { templated } = require('../utils/mailer');
+const Tenant = require('../models/Tenant');
+const { gymLoginUrl } = require('../utils/links');
+const credentialEmail = require('../utils/credentialEmail');
 
 // Lists staff within the caller's scope (tenant-admin sees managers+trainers across the
 // tenant; branch-manager sees trainers in their own branch).
@@ -145,15 +147,12 @@ exports.resetPassword = async (req, res) => {
   await person.save();
   await revokeActor('user', person._id);
   await liftLock('user', person); // otherwise a person locked out by wrong guesses is handed a password that still does not work
-  // They are told by email that someone reset it (never the password itself), so an unexpected reset is noticed.
-  if (person.email) {
-    templated({
-      to: person.email,
-      subject: 'Your FitzyClub password was reset',
-      heading: 'Your password was reset',
-      body: `${req.user.name} at your gym gave you a temporary password. If you did not expect this, tell your gym right away.`,
-    }).catch(() => {});
-  }
-  logAudit(req, person.role === 'trainer' ? 'RESET_TRAINER_PASSWORD' : 'RESET_MANAGER_PASSWORD', { type: 'User', id: person._id });
-  res.json({ name: person.name, email: person.email, password });
+  // Their sign-in details go to them by email too, so an unexpected reset is noticed and they are never left guessing.
+  const tenant = person.tenantId ? await Tenant.findById(person.tenantId).select('name slug') : null;
+  const emailed = await credentialEmail({
+    to: person.email, name: person.name, gymName: tenant?.name, usernameLabel: 'Email (your username)', username: person.email, password,
+    loginUrl: tenant ? gymLoginUrl(tenant, req) : undefined, reason: `${req.user.name} at your gym gave you a temporary password.`,
+  });
+  logAudit(req, person.role === 'trainer' ? 'RESET_TRAINER_PASSWORD' : 'RESET_MANAGER_PASSWORD', { type: 'User', id: person._id, metadata: { emailed } });
+  res.json({ name: person.name, email: person.email, password, emailed });
 };

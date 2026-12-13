@@ -501,7 +501,13 @@ exports.issueAppAccess = async (req, res) => {
   await member.save();
   await revokeActor('member', member._id);
   await require('../utils/signInLock').liftLock('member', member); // a member locked out by wrong guesses can use the new password at once
-  logAudit(req, 'ISSUE_MEMBER_APP_ACCESS', { type: 'Member', id: member._id });
-  res.json({ memberCode: member.memberCode, email: member.email || null, password });
+  const tenant = await Tenant.findById(member.tenantId).select('name slug');
+  const emailed = await require('../utils/credentialEmail')({
+    to: member.email, name: member.name, gymName: tenant?.name, usernameLabel: 'Member ID (your username)', username: member.memberCode, password,
+    loginUrl: tenant ? require('../utils/links').gymMemberAppUrl(tenant, req) : undefined,
+    reason: `${req.user.name} at your gym set up your member app sign-in.`,
+  });
+  logAudit(req, 'ISSUE_MEMBER_APP_ACCESS', { type: 'Member', id: member._id, metadata: { emailed } });
+  res.json({ memberCode: member.memberCode, email: member.email || null, password, emailed });
 };
 exports.buildMemberFilter = buildMemberFilter;

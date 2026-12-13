@@ -95,7 +95,6 @@ exports.create = async (req, res) => {
   });
   let welcomeEmailSent = null; // null: no email was meant to go
   if (generated) {
-    const { gymLoginUrl } = require('../utils/links');
     welcomeEmailSent = await templated({
       to: admin.email,
       subject: `Welcome to FitzyClub: ${tenant.name} is ready`,
@@ -419,15 +418,14 @@ exports.resetOwnerPassword = async (req, res) => {
   await owner.save();
   await require('../utils/sessions').revokeActor('user', owner._id);
   await require('../utils/signInLock').liftLock('user', owner);
-  templated({
-    to: owner.email,
-    subject: `Your ${tenant.name} password was reset`,
-    heading: 'Your password was reset',
-    body: 'Our team gave you a temporary password after you asked for help signing in. If you did not ask, contact us right away.',
-  }).catch(() => {});
-  logAudit(req, 'RESET_OWNER_PASSWORD', { type: 'User', id: owner._id, metadata: { tenantId: String(tenant._id) } });
+  const emailed = await require('../utils/credentialEmail')({
+    to: owner.email, name: owner.name, gymName: tenant.name, usernameLabel: 'Email (your username)', username: owner.email, password,
+    loginUrl: gymLoginUrl(tenant, req), reason: 'Our team gave you a temporary password after you asked for help signing in.',
+  });
+  logAudit(req, 'RESET_OWNER_PASSWORD', { type: 'User', id: owner._id, metadata: { tenantId: String(tenant._id), emailed } });
   // `emailConfirmed` lets the screen warn when the owner never confirmed their email: they cannot sign in until they do.
-  res.json({ name: owner.name, email: owner.email, password, emailConfirmed: owner.emailVerified !== false });
+  // `emailed` says whether the new details also went to them by email (false: tell them the password yourself).
+  res.json({ name: owner.name, email: owner.email, password, emailed, emailConfirmed: owner.emailVerified !== false });
 };
 
 exports.createTenantAdmin = async (req, res) => {
