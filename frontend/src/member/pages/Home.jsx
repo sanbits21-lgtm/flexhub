@@ -3,6 +3,7 @@ import { memberApi } from '../api';
 import { useMemberAuth } from '../MemberAuth';
 import { useLoad } from '../useLoad';
 import Avatar from '../Avatar';
+import CrowdBlock from '../CrowdBlock';
 import { Banner, Card, Hero, Icon, ICONS, LoadState, Loading, Muted, Pill, Row, Screen, Section, Stat } from '../ui';
 import { cap, dayKey, dayLabel, daysUntil, fmtDate, fmtRange } from '../format';
 import { renewalNudge } from '../renewalNudge';
@@ -45,13 +46,21 @@ export default function Home() {
 
   return (
     <Screen
-      title={profile ? profile.name.split(' ')[0] : 'Home'}
+      title={profile ? profile.name.split(' ')[0] : 'Today'}
       subtitle={greeting()}
       right={profile ? <Avatar memberId={profile._id} hasPhoto={profile.hasPhoto} name={profile.name} size={52} /> : null}
     >
       <LoadState error={error} stale={stale} onRetry={reload} />
 
-      {summary && (
+      <CrowdBlock busy={busy} stale={stale} />
+
+      {(can('features:qrCheckIn') || can('features:geoCheckIn')) && (
+        <Link to="/member/pass" className="flex min-h-[4.25rem] items-center justify-center gap-3 rounded-3xl bg-gray-900 text-lg font-semibold text-white dark:bg-accent dark:text-accent-ink">
+          <Icon d={ICONS.qr} className="h-6 w-6" />{can('features:qrCheckIn') ? 'Show my pass' : 'Check in'}
+        </Link>
+      )}
+
+      {summary && !busy?.enoughData && (
         <Hero
           label="Membership"
           value={expired ? 'Expired' : left === null ? 'No plan' : `${left} days`}
@@ -61,7 +70,9 @@ export default function Home() {
 
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Visits this month" value={summary?.attendanceThisMonth ?? 0} />
-        <Stat label="Status" value={cap(expired ? 'expired' : summary?.membershipStatus ?? '-')} tone={expired ? 'danger' : 'success'} hint={profile?.memberCode} />
+        {busy?.enoughData
+          ? <Stat label="Membership" value={expired ? 'Expired' : left === null ? 'No plan' : `${left} days`} tone={expired ? 'danger' : undefined} hint={summary?.membershipEnd ? `${expired ? 'Ended' : 'Renews'} ${fmtDate(summary.membershipEnd)}` : 'Ask the front desk'} />
+          : <Stat label="Status" value={cap(expired ? 'expired' : summary?.membershipStatus ?? '-')} tone={expired ? 'danger' : 'success'} hint={profile?.memberCode} />}
       </div>
 
       {nudge && (canRenew

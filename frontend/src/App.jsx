@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import RoleRoute from './components/RoleRoute';
 import FeatureRoute from './components/FeatureRoute';
 import Sidebar from './components/Sidebar';
+import BottomNav from './components/BottomNav';
 import TrialBanner from './components/TrialBanner';
 import TopBar from './components/TopBar';
 
@@ -66,14 +67,15 @@ function AppLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="md:flex min-h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="flex-1 min-w-0 flex flex-col">
-        <TopBar onMenu={() => setSidebarOpen(true)} />
+      <div className="flex min-h-screen min-w-0 flex-col pb-24 md:pb-0">
+        <TopBar />
         <TrialBanner />
         <main className="flex-1 min-w-0"><PageSlot>{children}</PageSlot></main>
       </div>
+      <BottomNav onMore={() => setSidebarOpen(true)} />
     </div>
   );
 }

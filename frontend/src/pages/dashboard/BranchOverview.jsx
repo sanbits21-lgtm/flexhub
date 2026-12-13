@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
-  AlertTriangle, BarChart3, Building2, CalendarCheck, Clock, CreditCard, IndianRupee, Megaphone, MessageCircle, QrCode, RefreshCw, UserPlus, Users, Wrench,
+  AlertTriangle, BarChart3, Building2, CalendarCheck, Clock, CreditCard, IndianRupee, Megaphone, MessageCircle, QrCode, RefreshCw, Search, UserPlus, Users, Wrench,
 } from 'lucide-react';
 import { dashboardAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -17,7 +17,7 @@ import { whatsappLink } from '../../utils/welcomeCard';
 import DashboardHeading, { todayText } from '../../components/DashboardHeading';
 import MemberPhoto from '../../components/MemberPhoto';
 import RenewMembershipModal from '../../components/RenewMembershipModal';
-import StatCard from '../../components/StatCard';
+import PulseHero from '../../components/PulseHero';
 import { button, card, heading, inner, muted, pill, primaryButton, surface, textLink } from '../../components/ui';
 
 // The owner's and branch manager's dashboard: four key numbers, how the gym is performing, today's schedule, the latest money and
@@ -377,17 +377,31 @@ function QuickActions({ qr, remind, announcements }) {
     announcements ? { label: 'Announcement', to: '/announcements', icon: Megaphone } : { label: 'Members', to: '/members', icon: Users },
   ];
   return (
-    <section className={`${card} flex h-full flex-col gap-4`} aria-label="Quick actions">
-      <CardHeader title="Quick actions" />
-      <div className="grid grid-cols-3 gap-2">
-        {actions.map((a) => (
-          <Link key={a.label} to={a.to} className={`${inner} flex flex-col items-center gap-2 px-1.5 py-3 text-center text-xs font-medium text-gray-900 transition hover:border-accent-strong dark:text-gray-100 dark:hover:border-accent`}>
-            <a.icon className="h-5 w-5 text-accent-strong dark:text-accent" aria-hidden="true" />
-            {a.label}
-          </Link>
-        ))}
-      </div>
-    </section>
+    <nav className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" aria-label="Quick actions">
+      {actions.map((a, i) => (
+        <Link key={a.label} to={a.to} className={`flex min-h-[4.5rem] items-center gap-3 rounded-2xl border px-4 text-sm font-semibold transition ${i === 0 ? 'border-transparent bg-gray-900 text-white hover:opacity-90 dark:bg-accent dark:text-accent-ink' : 'border-gray-200 bg-white text-gray-900 hover:border-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:border-accent'}`}>
+          <a.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          {a.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+// The front desk's first move: type a name or number and land on that member.
+function DeskSearch() {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const submit = (e) => {
+    e.preventDefault();
+    const q = query.trim();
+    navigate(q ? `/members?search=${encodeURIComponent(q)}` : '/members');
+  };
+  return (
+    <form onSubmit={submit} role="search" className="relative">
+      <Search className="pointer-events-none absolute left-5 top-1/2 h-6 w-6 -translate-y-1/2 text-gray-500 dark:text-gray-300" aria-hidden="true" />
+      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a member" placeholder="Who just walked in? Name or phone" className="h-16 w-full !rounded-2xl border-2 border-gray-900 bg-white pl-14 pr-4 text-lg text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100" />
+    </form>
   );
 }
 
@@ -450,12 +464,11 @@ export default function BranchOverview({ branches = [], showBranchPicker = false
   const urgent = data.alerts.expiredThisMonth + k.expiring.count;
   const checkins = `${count(k.checkins.value)} check-in${k.checkins.value === 1 ? '' : 's'} ${data.isToday ? 'today' : 'that day'}${k.checkins.changePct === null ? '' : ` · ${signed(k.checkins.changePct)}`}`;
   const dues = k.pendingPayments.count ? `${inr(k.pendingPayments.amount)} dues pending (${k.pendingPayments.count})` : 'No dues pending';
-  const kpi = 'block rounded-xl transition hover:opacity-90';
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 p-4 md:gap-6 md:p-6">
       <DashboardHeading
-        title={owner ? 'Club & KPI overview' : 'Branch & KPI overview'}
+        title={data.isToday ? 'Today' : dayText}
         subtitle={data.isToday ? `Live floor, collections, class schedule and renewals${data.branch ? ` · ${data.branch.name}` : owner ? ' across all branches' : ''}.` : `Showing ${dayText}. Numbers about "now" are not shown for another day.`}
       >
         {showBranchPicker && branches.length > 1 && <BranchSwitcher branches={branches} value={branchId} onChange={setBranchId} />}
@@ -468,11 +481,26 @@ export default function BranchOverview({ branches = [], showBranchPicker = false
       </DashboardHeading>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      <section className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key numbers">
-        <Link to="/attendance" className={kpi}><StatCard label="Inside now" value={k.inside.value === null ? '—' : count(k.inside.value)} badge={data.isToday ? <><span className="h-1.5 w-1.5 rounded-full bg-green-600" aria-hidden="true" />Live</> : null} trend={null} hint={checkins} /></Link>
-        <Link to="/members" className={kpi}><StatCard label="Members" value={count(k.totalMembers)} badge={k.totalMembers ? `${Math.round((k.activeMembers / k.totalMembers) * 100)}% active` : null} trend={null} hint={`${count(k.activeMembers)} active · ${count(inactive)} inactive · ${count(k.newMembers.value)} new this week`} /></Link>
-        <Link to="/payments" className={kpi}><StatCard label="Revenue" value={inr(k.revenue.month)} badge={k.revenue.changePct === null ? null : `${signed(k.revenue.changePct)} MTD`} badgeTone={k.revenue.changePct < 0 ? 'red' : 'accent'} trend={null} hint={dues} /></Link>
-        <Link to="/members?expiring=7" className={kpi}><StatCard label="Renewals" value={count(urgent)} badge={urgent ? `${count(urgent)} urgent` : null} badgeTone="red" trend={null} hint={`${count(data.alerts.expiredThisMonth)} expired this month · ${count(k.expiring.count)} due in ${k.expiring.windowDays}d`} /></Link>
+      {!owner && <DeskSearch />}
+
+      <PulseHero
+        title={data.isToday && k.inside.value !== null ? `${count(k.inside.value)} training now` : `${count(k.checkins.value)} check-in${k.checkins.value === 1 ? '' : 's'}`}
+        note={checkins}
+        hours={data.attendance.today}
+        now={data.isToday ? new Date().getHours() : null}
+        stats={[
+          { label: 'Collected', value: inr(k.revenue.month), hint: dues, to: '/payments' },
+          { label: 'Active members', value: count(k.activeMembers), hint: `of ${count(k.totalMembers)} · ${count(inactive)} inactive`, to: '/members' },
+          { label: 'New this week', value: count(k.newMembers.value), to: '/members' },
+          { label: 'Renewals', value: count(urgent), hint: `${count(data.alerts.expiredThisMonth)} expired · ${count(k.expiring.count)} due in ${k.expiring.windowDays}d`, to: '/members?expiring=7' },
+        ]}
+      />
+
+      <QuickActions qr={qr} remind={remind} announcements={announcements} />
+
+      <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-8"><NeedingAction rows={data.renewals} urgent={urgent} gym={brand?.name} canRemind={remind} showBranch={multi} onRenew={setRenewing} /></div>
+        <div className="min-w-0 xl:col-span-4"><Alerts alerts={data.alerts} modules={m} /></div>
       </section>
 
       <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
@@ -485,15 +513,9 @@ export default function BranchOverview({ branches = [], showBranchPicker = false
         <div className="min-w-0 xl:col-span-5"><LiveFeed feed={data.feed} isToday={data.isToday} enabled={m.attendance !== false} /></div>
       </section>
 
-      <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
-        <div className="min-w-0 xl:col-span-5"><BranchPerformance rows={data.performance} selected={data.branch?.id} canManage={owner} /></div>
-        <div className="min-w-0 xl:col-span-7"><NeedingAction rows={data.renewals} urgent={urgent} gym={brand?.name} canRemind={remind} showBranch={multi} onRenew={setRenewing} /></div>
-      </section>
-
-      <section className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
-        <Alerts alerts={data.alerts} modules={m} />
+      <section className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+        <BranchPerformance rows={data.performance} selected={data.branch?.id} canManage={owner} />
         <Trainers trainers={data.trainers} isToday={data.isToday} />
-        <QuickActions qr={qr} remind={remind} announcements={announcements} />
       </section>
 
       <RenewMembershipModal open={!!renewing} member={renewing} onClose={() => setRenewing(null)} onRenewed={() => { setRenewing(null); setRenewals((n) => n + 1); load(); }} />

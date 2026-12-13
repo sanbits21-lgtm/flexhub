@@ -118,7 +118,7 @@ export function Stat({ label, value, tone, hint }) {
 
 export function Hero({ label, value, caption }) {
   return (
-    <div className="rounded-3xl p-5 bg-accent-strong dark:bg-accent text-white dark:text-accent-ink">
+    <div className="pulse-block p-5">
       <div className="text-xs font-bold uppercase tracking-wider opacity-70">{label}</div>
       <div className="text-5xl font-extrabold tracking-tight mt-1">{value}</div>
       {caption && <div className="text-sm font-medium opacity-80 mt-1">{caption}</div>}

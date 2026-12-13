@@ -16,7 +16,7 @@ export default {
         green: { 400: '#3DDC97' },
         amber: { 400: '#FFB547' },
       },
-      borderRadius: { xl: '0.75rem', '2xl': '1rem' },
+      borderRadius: { lg: '0.75rem', xl: '1rem', '2xl': '1.5rem' },
       fontFamily: {
         sans: ['"Geist Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
         headline: ['"Space Grotesk"', '"Geist Sans"', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],

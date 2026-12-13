@@ -16,7 +16,7 @@ export function useChartColors() {
     const dark = theme === 'dark';
     return {
       dark,
-      accent: dark ? asRgb(css.getPropertyValue('--accent'), '150 217 71') : asRgb(css.getPropertyValue('--accent-strong'), '63 106 0'),
+      accent: dark ? asRgb(css.getPropertyValue('--accent'), '182 242 60') : asRgb(css.getPropertyValue('--accent-strong'), '63 106 0'),
       danger: dark ? '#FF6B7A' : '#DC4A56',
       dotRing: asRgb(css.getPropertyValue(dark ? '--gray-800' : '--white'), dark ? '25 29 19' : '255 255 255'),
     };
