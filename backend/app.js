@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 require('express-async-errors');
@@ -236,7 +237,18 @@ app.get('/', (req, res, next) => {
   if (req.hostTenant || req.unknownHost) return next();
   // The video player needs to know which site is embedding it, so this page sends the origin (helmet's default sends nothing).
   res.set({ 'Cache-Control': 'public, max-age=300', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
-  res.sendFile(path.join(landingDir, 'index.html'), (err) => { if (err) next(); });
+  // The share and search tags need full addresses (a relative og:image is ignored by Facebook, WhatsApp and LinkedIn), so the
+  // page carries __ORIGIN__ where the site's own address goes and it is filled in here.
+  fs.readFile(path.join(landingDir, 'index.html'), 'utf8', (err, html) => {
+    if (err) return next();
+    res.type('html').send(html.replace(/__ORIGIN__/g, publicOrigin(req)));
+  });
+});
+// A plain-text summary for AI assistants (llms.txt convention). Main address only; without this route the app answered with its web page.
+app.get('/llms.txt', (req, res, next) => {
+  if (req.hostTenant || req.unknownHost) return res.status(404).type('text/plain').send('Not found');
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.type('text/plain; charset=utf-8').sendFile(path.join(__dirname, 'public/llms.txt'), (err) => { if (err) next(); });
 });
 app.use('/landing', express.static(landingDir, {
   index: false,
@@ -255,7 +267,15 @@ const publicOrigin = (req) => String(process.env.PUBLIC_URL || `${req.protocol}:
 app.get('/robots.txt', (req, res) => {
   const lines = (req.hostTenant || req.unknownHost)
     ? ['User-agent: *', 'Disallow: /'] // a gym's own address is not for search engines
-    : ['User-agent: *', 'Allow: /$', 'Allow: /landing/', 'Allow: /terms', 'Allow: /privacy', 'Disallow: /api/', 'Disallow: /member', '', `Sitemap: ${publicOrigin(req)}/sitemap.xml`];
+    : [
+      'User-agent: *', 'Allow: /$', 'Allow: /landing/', 'Allow: /signup', 'Allow: /terms', 'Allow: /privacy',
+      'Disallow: /api/', 'Disallow: /member', 'Disallow: /login', 'Disallow: /dashboard',
+      '',
+      // AI assistants and search crawlers are welcome to read the public pages. Delete a block to opt that crawler out.
+      ...['ClaudeBot', 'GPTBot', 'OAI-SearchBot', 'PerplexityBot', 'Google-Extended', 'Bingbot'].flatMap((bot) => [`User-agent: ${bot}`, 'Allow: /']),
+      '',
+      `Sitemap: ${publicOrigin(req)}/sitemap.xml`,
+    ];
   res.type('text/plain').send(`${lines.join('\n')}\n`);
 });
 app.get('/sitemap.xml', (req, res) => {
@@ -267,9 +287,21 @@ app.get('/sitemap.xml', (req, res) => {
 
 const frontendDist = path.join(__dirname, '../frontend/dist');
 app.use(require('./utils/website').websiteFiles(frontendDist));
-app.get(/^(?!\/api|\/health|\/readyz|\/privacy|\/terms|\/internal|\/landing|\/robots\.txt|\/sitemap\.xml).*/, (req, res, next) => {
-  res.sendFile(path.join(frontendDist, 'index.html'), (err) => {
-    if (err) next(); // dist doesn't exist (e.g. local dev) — fall through to 404
+// The web app's page. Search engines should index only /signup (it is in the sitemap): every other address answers with this same page,
+// so it is marked noindex, which stops junk addresses (and the login and dashboard screens) from appearing in search results.
+const SIGNUP_TITLE = 'Start your gym\'s free trial | FitzyClub';
+const SIGNUP_DESCRIPTION = 'Register your gym on FitzyClub in two minutes: members, UPI payments, QR check-in and a member app. No card needed for the trial.';
+app.get(/^(?!\/api|\/health|\/readyz|\/privacy|\/terms|\/internal|\/landing|\/robots\.txt|\/sitemap\.xml|\/llms\.txt).*/, (req, res, next) => {
+  // A missing file (an address ending in .php, .txt, .xml...) is a real 404, not the app's page with status 200.
+  if (/\.[a-z0-9]{1,6}$/i.test(req.path)) return res.status(404).type('text/plain').send('Not found');
+  const isSignup = req.path.replace(/\/$/, '') === '/signup' && !req.hostTenant && !req.unknownHost;
+  if (!isSignup) res.set('X-Robots-Tag', 'noindex, nofollow');
+  const file = path.join(frontendDist, 'index.html');
+  if (!isSignup) return res.sendFile(file, (err) => { if (err) next(); }); // dist doesn't exist (e.g. local dev): fall through to 404
+  fs.readFile(file, 'utf8', (err, html) => {
+    if (err) return next();
+    const origin = publicOrigin(req);
+    res.type('html').send(html.replace('<title>FitzyClub</title>', `<title>${SIGNUP_TITLE}</title>\n    <meta name="description" content="${SIGNUP_DESCRIPTION}" />\n    <link rel="canonical" href="${origin}/signup" />`));
   });
 });
 

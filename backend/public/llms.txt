@@ -1,0 +1,31 @@
+# FitzyClub
+
+> Gym management software for gyms in India. One app for the owner, branch managers, trainers and members: members and plans,
+> UPI and cash payments with receipts, QR check-in, classes, trainers, expenses, reports and a member app that opens from a link.
+
+## What a gym gets
+- Members and plans: profiles, plans, freezes and renewals. Import a spreadsheet to start.
+- Payments: UPI QR at the desk or cash, with a shareable receipt. Money goes straight to the gym's own UPI account; FitzyClub does not hold it.
+- QR check-in: members show a pass and staff scan it at the desk.
+- Trainers: assign members, run personal training sessions, track collections.
+- Classes: schedule yoga, Zumba and more; members book in their app.
+- Many branches: one owner view across every location, each branch run separately.
+- Expenses and payroll, equipment inventory with service reminders, announcements shown in the member app, and reports (collections, plan mix, attendance, trainer performance).
+- Member app: plan, pass, classes and workouts on the phone. No app-store download; members open a link or scan a QR and add it to the home screen.
+- WhatsApp: send a welcome card with sign-in details and renewal reminders in one tap.
+
+## How it works
+1. Register your gym; confirm your email; FitzyClub approves it and the free trial starts at approval. No card is needed.
+2. Add plans and members, or import a spreadsheet and match the columns once.
+3. Share the member app with a printed QR poster or a WhatsApp card.
+
+## Data and trust
+- Each gym's members, payments and plans are kept separate from every other gym's.
+- Passwords are stored hashed, repeated wrong guesses lock an account, and every sign-in session can be ended.
+- A gym can export its member list at any time.
+
+## Pages
+- Home and pricing: https://fitzyclub.com/
+- Start a free trial: https://fitzyclub.com/signup
+- Terms of service: https://fitzyclub.com/terms
+- Privacy policy: https://fitzyclub.com/privacy

@@ -62,7 +62,7 @@ const listRoutes = () => {
 const PUBLIC = [
   /^GET \/health$/, /^GET \/readyz$/, /^GET \/privacy$/, /^GET \/terms$/, /^GET \/member\.webmanifest$/, /^POST \/api\/csp-report$/,
   // The marketing front door and what search engines read. Static pages with no member or gym data (see docs/LANDING.md).
-  /^GET \/$/, /^GET \/robots\.txt$/, /^GET \/sitemap\.xml$/,
+  /^GET \/$/, /^GET \/robots\.txt$/, /^GET \/sitemap\.xml$/, /^GET \/llms\.txt$/,
   // Only for the reverse proxy, which asks before fetching an HTTPS certificate; it answers with a status code and nothing else.
   /^GET \/internal\/tls-ask$/,
   /^(GET|POST) \/api\/public\//,
