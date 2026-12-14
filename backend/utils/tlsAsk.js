@@ -7,8 +7,9 @@ const { labelFromHost, RESERVED, baseDomain } = require('./subdomain');
 // token, the proxy fetches a certificate the first time a gym's address is visited. Without a check anyone could point made-up names
 // at the server and make it request certificates until Let's Encrypt's limits are hit. So the answer is yes only for:
 //   - the main address (PUBLIC_URL's host, and BASE_DOMAIN itself), and
+//   - www.<main address>, which only redirects to the main address (docker/Caddyfile), and
 //   - the address of a gym that exists (its current slug, or an old slug still redirecting).
-// Nothing else: not reserved names (www, api, admin), not names several levels deep, not other domains.
+// Nothing else: not other reserved names (api, admin), not names several levels deep, not other domains.
 
 const hostOf = (url) => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } };
 
@@ -18,7 +19,10 @@ const isAllowedDomain = async (domain) => {
   if (!name || name.length > 253 || !/^[a-z0-9.-]+$/.test(name)) return false;
 
   const base = baseDomain();
-  if (name === base || name === hostOf(process.env.PUBLIC_URL)) return true;
+  const publicHost = hostOf(process.env.PUBLIC_URL);
+  if (name === base || name === publicHost) return true;
+  // The www redirect is served by the proxy under the wildcard's on-demand certificates, so it needs one too.
+  if (base && name === `www.${base}`) return true;
 
   const label = labelFromHost(name); // null unless it is exactly one label under BASE_DOMAIN
   if (!label || RESERVED.has(label)) return false;

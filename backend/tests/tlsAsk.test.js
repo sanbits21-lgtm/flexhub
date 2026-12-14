@@ -22,6 +22,12 @@ describe('which names may get a certificate', () => {
     expect((await ask(`${BASE}.`)).status).toBe(200); // a trailing dot is the same name
   });
 
+  it('www of the main address, because it redirects there, but not www of anything else', async () => {
+    expect((await ask(`www.${BASE}`)).status).toBe(200);
+    expect((await ask('www.other.example')).status).toBe(404);
+    expect((await ask(`www.www.${BASE}`)).status).toBe(404);
+  });
+
   it("a gym's own address, and nothing else around it", async () => {
     expect((await ask(`${gym.tenant.slug}.${BASE}`)).status).toBe(200);
     expect((await ask(`nobody-here.${BASE}`)).status).toBe(404);
@@ -31,7 +37,7 @@ describe('which names may get a certificate', () => {
   });
 
   it('never for reserved names, other domains, or nonsense', async () => {
-    for (const d of [`www.${BASE}`, `api.${BASE}`, `admin.${BASE}`, 'example.com', 'localhost', '', 'a b.example', `${'a'.repeat(300)}.${BASE}`, `ex%61mple.${BASE}`]) {
+    for (const d of [`api.${BASE}`, `admin.${BASE}`, 'example.com', 'localhost', '', 'a b.example', `${'a'.repeat(300)}.${BASE}`, `ex%61mple.${BASE}`]) {
       expect((await ask(d)).status).toBe(404);
     }
     expect((await request(app).get('/internal/tls-ask')).status).toBe(404); // no domain at all
