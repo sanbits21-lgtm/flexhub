@@ -30,15 +30,13 @@
 	import front
 }
 
-# www.yourdomain.com goes to the main address (permanent redirect, path kept). A named site is more specific than the wildcard below, so it
-# wins for "www"; Caddy gets its certificate itself at start-up, so it needs no check with the app. www is not a gym address (it is reserved).
-www.{$DOMAIN} {
-	redir https://{$DOMAIN}{uri} permanent
-}
-
+# www.yourdomain.com is handled here too, so it gets its certificate the same proven way a gym's address does (the app approves "www" in
+# /internal/tls-ask). It goes to the main address with a permanent redirect, path kept. www is not a gym address (it is reserved).
 *.{$DOMAIN} {
 	tls {
 		on_demand
 	}
+	@www host www.{$DOMAIN}
+	redir @www https://{$DOMAIN}{uri} permanent
 	import front
 }
