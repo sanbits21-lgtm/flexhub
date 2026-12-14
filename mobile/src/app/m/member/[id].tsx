@@ -9,7 +9,7 @@ import { confirmAction, confirmDiscardPassword, say } from '../../../lib/dialog'
 import { useGymName } from '../../../lib/gym';
 import { WelcomeCard } from '../../../components/WelcomeCard';
 import { openWhatsApp, renewalMessage } from '../../../lib/whatsapp';
-import { cap, expiryText, fmtDate, fmtDateTime, rupees } from '../../../lib/format';
+import { cap, expiryText, fmtDate, fmtDateTime, planLength, rupees } from '../../../lib/format';
 import { useLoad } from '../../../lib/hooks';
 import { colors } from '../../../lib/theme';
 
@@ -77,7 +77,7 @@ export default function MemberDetail() {
 
       <Card>
         <H>Membership</H>
-        <Row icon="pricetag" title={plan?.name ?? 'No plan'} subtitle={plan ? `${cap(plan.durationUnit)} | ${rupees(plan.price)}` : 'Add a plan to start their membership'} />
+        <Row icon="pricetag" title={plan?.name ?? 'No plan'} subtitle={plan ? `${planLength(plan)} | ${rupees(plan.price)}` : 'Add a plan to start their membership'} />
         <Row icon="calendar" title={m.membershipEnd ? `${m.membershipStatus === 'expired' ? 'Ended' : 'Ends'} ${fmtDate(m.membershipEnd)}` : 'No end date'} subtitle={m.membershipEnd ? `${expiryText(m.membershipEnd)}${m.membershipStart ? ` | started ${fmtDate(m.membershipStart)}` : ''}` : undefined} last />
         <View style={{ height: 8 }} />
         <Button title={!m.membershipPlanId ? 'Add plan' : 'Renew or change plan'} icon="refresh" disabled={!m.isActive} onPress={() => router.push({ pathname: '/m/renew', params: { memberId: m._id } })} />

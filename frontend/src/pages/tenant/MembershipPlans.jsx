@@ -7,22 +7,26 @@ import BranchPicker from '../../components/BranchPicker';
 import ListToolbar, { fieldClass, matches, primaryBtn, toolBtn } from '../../components/ListToolbar';
 import { fmtRupees } from '../../utils/receipt';
 
-const DURATION_OPTIONS = [
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'quarterly', label: 'Quarterly' },
-  { value: 'half_yearly', label: 'Half-yearly' },
-  { value: 'yearly', label: 'Yearly' },
-];
-const durationLabel = (unit) => DURATION_OPTIONS.find((o) => o.value === unit)?.label || unit;
+import { STANDARD_DURATIONS, CUSTOM_PERIODS, MAX_CUSTOM, planLengthLabel } from '../../utils/planDuration';
+
+// The options come from the server (GET /membership-plans/durations); these are only what shows until it answers.
+// The ready-made lengths stay the defaults; "Custom" lets the gym choose its own (7 days, 6 weeks, 18 months...).
+const FALLBACK_DURATIONS = {
+  standard: STANDARD_DURATIONS.map(([value, label]) => ({ value, label })),
+  customPeriods: CUSTOM_PERIODS.map(([value, label]) => ({ value, label, max: MAX_CUSTOM[value] })),
+};
 const errorMessage = (err) => err?.response?.data?.message || err?.message || 'Something went wrong. Please try again.';
 
-const emptyForm = { name: '', durationUnit: 'monthly', price: '', description: '', branchIds: [], isActive: true };
+const emptyForm = { name: '', durationUnit: 'monthly', durationCount: '', durationPeriod: 'days', price: '', description: '', branchIds: [], isActive: true };
 
 export default function MembershipPlans() {
   const { user } = useAuth();
   // The API lets only the gym owner change plans; everyone else here reads them.
   const canManage = user.role === 'tenant-admin';
   const [plans, setPlans] = useState(null);
+  const [durations, setDurations] = useState(FALLBACK_DURATIONS);
+  const durationOptions = [...durations.standard, { value: 'custom', label: 'Custom length…' }];
+  const maxFor = (period) => durations.customPeriods.find((p) => p.value === period)?.max ?? MAX_CUSTOM[period];
   const [branches, setBranches] = useState([]);
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
@@ -35,6 +39,7 @@ export default function MembershipPlans() {
   const load = () => membershipPlansAPI.list(branchFilter || undefined).then((res) => setPlans(res.data));
   useEffect(() => { if (canManage) branchesAPI.list().then((res) => setBranches(res.data)); }, [canManage]);
   useEffect(() => { load(); }, [branchFilter]);
+  useEffect(() => { membershipPlansAPI.durations().then((res) => setDurations(res.data)).catch(() => {}); }, []);
 
   const branchName = (id) => branches.find((b) => b._id === id)?.name;
   // "All branches" when none are listed, else their names (two, then a count).
@@ -50,6 +55,8 @@ export default function MembershipPlans() {
     setForm({
       name: plan.name,
       durationUnit: plan.durationUnit,
+      durationCount: plan.durationCount ? String(plan.durationCount) : '',
+      durationPeriod: plan.durationPeriod || 'days',
       price: String(plan.price),
       description: plan.description || '',
       branchIds: plan.branchIds || [],
@@ -65,7 +72,14 @@ export default function MembershipPlans() {
     setSaving(true);
     setError('');
     try {
-      const body = { ...form, price: Number(form.price) };
+      const { durationCount, durationPeriod, ...rest } = form;
+      const custom = form.durationUnit === 'custom';
+      if (custom) {
+        const n = Number(durationCount);
+        if (!Number.isInteger(n) || n < 1) { setError('Enter the plan length as a whole number, 1 or more.'); setSaving(false); return; }
+        if (n > maxFor(durationPeriod)) { setError(`A plan can be at most ${maxFor(durationPeriod)} ${durationPeriod} long.`); setSaving(false); return; }
+      }
+      const body = { ...rest, ...(custom ? { durationCount: Number(durationCount), durationPeriod } : {}), price: Number(form.price) };
       if (editing === 'new') await membershipPlansAPI.create(body);
       else await membershipPlansAPI.update(editing._id, body);
       close();
@@ -129,7 +143,7 @@ export default function MembershipPlans() {
         <DataTable tableId="membershipPlans"
           columns={[
             { key: 'name', label: 'Name' },
-            { key: 'durationUnit', label: 'Duration', render: (r) => durationLabel(r.durationUnit) },
+            { key: 'durationUnit', label: 'Duration', render: (r) => planLengthLabel(r) },
             { key: 'price', label: 'Price', render: (r) => fmtRupees(r.price) },
             ...(canManage ? [{ key: 'branch', label: 'Branch', render: (r) => branchesLabel(r.branchIds) }] : []),
             { key: 'isActive', label: 'Active', render: (r) => (r.isActive ? 'Yes' : 'No') },
@@ -165,7 +179,7 @@ export default function MembershipPlans() {
             <div>
               <label htmlFor="mp-duration" className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Duration</label>
               <select id="mp-duration" value={form.durationUnit} onChange={(e) => setForm({ ...form, durationUnit: e.target.value })} className={fieldClass}>
-                {DURATION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {durationOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
             <div>
@@ -173,6 +187,19 @@ export default function MembershipPlans() {
               <input id="mp-price" type="number" min="0" step="any" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required className={fieldClass} />
             </div>
           </div>
+          {form.durationUnit === 'custom' && (
+            <div>
+              <label htmlFor="mp-count" className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Plan length</label>
+              <div className="grid grid-cols-2 gap-3">
+                <input id="mp-count" type="number" inputMode="numeric" min="1" max={maxFor(form.durationPeriod)} step="1" required placeholder="e.g. 45"
+                  value={form.durationCount} onChange={(e) => setForm({ ...form, durationCount: e.target.value })} className={fieldClass} />
+                <select aria-label="Plan length unit" value={form.durationPeriod} onChange={(e) => setForm({ ...form, durationPeriod: e.target.value })} className={fieldClass}>
+                  {durations.customPeriods.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">A member's membership ends this long after it starts. Changing it later does not move the end date of members already on the plan.</p>
+            </div>
+          )}
           <div>
             <label htmlFor="mp-desc" className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Description (optional)</label>
             <input id="mp-desc" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={fieldClass} />

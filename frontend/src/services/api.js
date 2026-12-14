@@ -215,6 +215,7 @@ export const whatsappAPI = {
 
 export const membershipPlansAPI = {
   list: (branchId) => api.get('/membership-plans', { params: branchId ? { branchId } : {} }),
+  durations: () => api.get('/membership-plans/durations'),
   create: (data) => api.post('/membership-plans', data),
   update: (id, data) => api.put(`/membership-plans/${id}`, data),
   remove: (id) => api.delete(`/membership-plans/${id}`),

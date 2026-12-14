@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import Modal from './Modal';
 import { membersAPI, membershipPlansAPI, tenantSettingsAPI } from '../services/api';
 import { FIELD_TYPE_LABEL } from '../utils/memberFields';
+import { planLengthLabel } from '../utils/planDuration';
 import {
   BUILTIN_FIELDS, REQUIRED_FIELDS, MAX_ROWS, autoMapTargets, buildRow, customKeyOf, customTarget, downloadSampleSheet,
   guessDuration, repeatedInFile, sampleValues, showCell, suggestType, toPayload,
@@ -477,7 +478,7 @@ export default function BulkUploadMembersModal({
                               className={`${inputClass} w-full`}
                             >
                               <option value="" disabled>Choose a plan…</option>
-                              {branchPlans.map((p) => <option key={p._id} value={p._id}>{p.name} · {DURATION_LABEL[p.durationUnit] || p.durationUnit} · {rupees(p.price)}</option>)}
+                              {branchPlans.map((p) => <option key={p._id} value={p._id}>{p.name} · {planLengthLabel(p)} · {rupees(p.price)}</option>)}
                               <option value={NO_PLAN}>Import without a plan</option>
                               {canCreate && <option value={NEW_PLAN}>+ Create a new plan…</option>}
                             </select>

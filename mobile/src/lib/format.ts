@@ -27,4 +27,10 @@ export function expiryText(d?: string | Date | null): string {
   return `${-n} day${n === -1 ? '' : 's'} ago`;
 }
 
+/** A plan's length in words: "Monthly", "Half yearly", or for a custom one "7 days" / "1 month". */
+export const planLength = (p: { durationUnit: string; durationCount?: number; durationPeriod?: string }) =>
+  p.durationUnit === 'custom' && p.durationCount && p.durationPeriod
+    ? `${p.durationCount} ${p.durationCount === 1 ? p.durationPeriod.replace(/s$/, '') : p.durationPeriod}`
+    : cap(p.durationUnit);
+
 export const cap = (s: string) => (s.toLowerCase() === 'upi' ? 'UPI' : s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()));

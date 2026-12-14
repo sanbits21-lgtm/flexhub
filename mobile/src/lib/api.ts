@@ -272,7 +272,7 @@ export type Overview = {
   trainers: { id: string; name: string; specialization: string; sessionsToday: number; status: 'available' | 'in-session' | null; busyUntil: string | null; nextAt: string | null }[];
 };
 
-export type PlanRow = { _id: string; name: string; durationUnit: 'monthly' | 'quarterly' | 'half_yearly' | 'yearly'; price: number; description?: string; branchIds?: string[]; isActive: boolean };
+export type PlanRow = { _id: string; name: string; durationUnit: 'monthly' | 'quarterly' | 'half_yearly' | 'yearly' | 'custom'; durationCount?: number; durationPeriod?: 'days' | 'weeks' | 'months'; price: number; description?: string; branchIds?: string[]; isActive: boolean };
 
 export type PaymentRow = {
   _id: string;

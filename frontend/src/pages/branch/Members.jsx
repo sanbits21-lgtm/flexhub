@@ -139,7 +139,7 @@ export default function Members() {
   const stepUpi = accountForBranch(upiSettings, createdMember?.branchId);
   const computedEndDate = useMemo(() => {
     if (!selectedPlan || !form.membershipStart) return '';
-    return addPlanMonths(form.membershipStart, selectedPlan.durationUnit);
+    return addPlanMonths(form.membershipStart, selectedPlan);
   }, [selectedPlan, form.membershipStart]);
   const computedAmount = useMemo(() => {
     if (!selectedPlan) return 0;
@@ -817,7 +817,7 @@ export default function Members() {
               tenantName={upiSettings.name}
               member={createdMember}
               planName={selectedPlan?.name}
-              planDuration={selectedPlan?.durationUnit}
+              planDuration={selectedPlan}
               period={{ start: createdMember.membershipStart, end: createdMember.membershipEnd }}
               discountPercent={form.discountPercent}
               branchName={branches.find((b) => b._id === createdMember.branchId)?.name}

@@ -156,7 +156,7 @@ exports.create = async (req, res) => {
     const plan = await MembershipPlan.findOne({ _id: membershipPlanId, tenantId: req.body.tenantId });
     if (!plan) return res.status(400).json({ message: 'Membership plan not found for this tenant' });
     if (!planAllowedAt(plan, req.body.branchId)) return res.status(400).json({ message: 'This plan belongs to a different branch' });
-    end = addPlanDuration(start, plan.durationUnit);
+    end = addPlanDuration(start, plan);
   }
 
   // Optional — a member can be onboarded without a trainer. When given, validate it's an
@@ -234,7 +234,7 @@ exports.bulkCreate = async (req, res) => {
   const branch = await Branch.findOne({ _id: branchId, tenantId: req.body.tenantId });
   if (!branch) return res.status(400).json({ message: 'Branch not found for this tenant' });
 
-  const plans = await MembershipPlan.find({ tenantId: req.body.tenantId }).select('durationUnit price branchIds');
+  const plans = await MembershipPlan.find({ tenantId: req.body.tenantId }).select('durationUnit durationCount durationPeriod price branchIds');
   const planById = new Map(plans.map((p) => [p._id.toString(), p]));
   const fieldDefs = await memberFieldDefs(req.body.tenantId);
   // Opt-in so older clients keep their behaviour: skip a row whose phone already belongs to a
@@ -283,7 +283,7 @@ exports.bulkCreate = async (req, res) => {
         // A plan set up for one branch is only for that branch (tenant-wide plans have no branch).
         if (!planAllowedAt(plan, branchId)) throw new Error('This plan belongs to a different branch');
         membershipPlanId = plan._id;
-        end = addPlanDuration(start, plan.durationUnit);
+        end = addPlanDuration(start, plan);
       }
       // The file's own expiry date wins over start + plan length: it is what the member was actually promised.
       if (givenEnd) end = givenEnd;
@@ -421,7 +421,7 @@ exports.update = async (req, res) => {
       if (!plan) return res.status(400).json({ message: 'Membership plan not found for this tenant' });
       if (!planAllowedAt(plan, existing.branchId)) return res.status(400).json({ message: 'This plan belongs to a different branch' });
       const start = membershipStart ? new Date(membershipStart) : (existing.membershipStart || new Date());
-      update.membershipEnd = addPlanDuration(start, plan.durationUnit);
+      update.membershipEnd = addPlanDuration(start, plan);
     }
   }
 

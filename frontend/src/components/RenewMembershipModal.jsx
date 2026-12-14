@@ -5,6 +5,7 @@ import Modal from './Modal';
 import PaymentReceipt from './PaymentReceipt';
 import { accountForBranch, buildUpiLink } from '../utils/upi';
 import { useFeature } from '../hooks/useFeature';
+import { planTermPhrase } from '../utils/planDuration';
 
 const inputClass = 'border rounded px-2 py-1 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100';
 
@@ -143,7 +144,7 @@ export default function RenewMembershipModal({ open, member, onClose, onRenewed 
                 </div>
               </div>
               <p className="text-xs text-gray-400 dark:text-gray-500">
-                {hasPlan && !isPlanChange ? 'Renews from' : 'Starts'} {fmtDate(renewsFrom)} for one {selectedPlan?.durationUnit?.replace('_', ' ')} term.
+                {hasPlan && !isPlanChange ? 'Renews from' : 'Starts'} {fmtDate(renewsFrom)} {planTermPhrase(selectedPlan)}.
                 Plan price ₹{selectedPlan?.price}{Number(form.discountPercent) > 0 ? ` minus ${form.discountPercent}% discount` : ''} = ₹{computedAmount}.
                 {finalAmount !== computedAmount && ` Overridden to ₹${finalAmount}.`}
               </p>
@@ -229,7 +230,7 @@ export default function RenewMembershipModal({ open, member, onClose, onRenewed 
             tenantName={upiSettings.name}
             member={member}
             planName={selectedPlan?.name}
-            planDuration={selectedPlan?.durationUnit}
+            planDuration={selectedPlan}
             discountPercent={form.discountPercent}
             period={{ start: result.member.membershipStart, end: result.member.membershipEnd }}
             amount={result.payment.amount}

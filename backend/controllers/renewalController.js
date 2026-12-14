@@ -40,7 +40,7 @@ exports.options = async (req, res) => {
     // Without a UPI ID there is nowhere to pay: the screen says to renew at the desk.
     account: account.upiId ? { upiId: account.upiId, payeeName: tenant.name } : null,
     plans: plans.map((p) => ({
-      _id: p._id, name: p.name, price: p.price, durationUnit: p.durationUnit,
+      _id: p._id, name: p.name, price: p.price, durationUnit: p.durationUnit, durationCount: p.durationCount, durationPeriod: p.durationPeriod,
       current: String(p._id) === String(member.membershipPlanId || ''),
       newEnd: nextPeriod(member, p, now, { keepRemaining: true }).end,
       upiLink: account.upiId ? upiLink({ upiId: account.upiId, payee: tenant.name, amount: p.price, note: `Renewal ${member.memberCode}` }) : null,

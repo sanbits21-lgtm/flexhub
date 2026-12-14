@@ -63,7 +63,7 @@ const nearDate = optionalDate.refine((v) => {
 const PAYMENT_METHODS = ['cash', 'card', 'upi', 'netbanking', 'other'];
 const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'];
 const MEMBERSHIP_STATUSES = ['active', 'expired', 'frozen', 'cancelled'];
-const DURATION_UNITS = ['monthly', 'quarterly', 'half_yearly', 'yearly'];
+const { DURATION_UNITS, CUSTOM_PERIODS } = require('../utils/planDuration');
 const CLASS_SESSION_STATUSES = ['scheduled', 'cancelled', 'completed'];
 const EXPENSE_CATEGORIES = ['salary-trainer', 'salary-manager', 'salary-other', 'maintenance', 'rent', 'utilities', 'equipment', 'marketing', 'other'];
 const EXPENSE_METHODS = ['cash', 'upi', 'bank', 'cheque', 'other'];
@@ -186,10 +186,22 @@ const schemas = {
     gatewayRef: optionalString,
   }).passthrough(),
 
+  // The length itself (a custom one needs a count and a period, within limits) is checked in the controller, which also knows the
+  // plan's current values when only some are sent.
   planCreate: z.object({
     name: z.string().trim().min(1, 'is required'),
     durationUnit: z.enum(DURATION_UNITS),
+    durationCount: z.coerce.number().optional(),
+    durationPeriod: z.enum(CUSTOM_PERIODS).optional(),
     price: money,
+  }).passthrough(),
+
+  planUpdate: z.object({
+    name: z.string().trim().min(1, 'is required').optional(),
+    durationUnit: z.enum(DURATION_UNITS).optional(),
+    durationCount: z.coerce.number().optional(),
+    durationPeriod: z.enum(CUSTOM_PERIODS).optional(),
+    price: money.optional(),
   }).passthrough(),
 
   tenantCreate: withPasswordPolicy(z.object({

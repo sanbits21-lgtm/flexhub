@@ -4,7 +4,7 @@ import { Banner, Card, ErrorText, Field, Loading, Screen, Select } from '../../c
 import { PaymentCollector } from '../../components/PaymentCollector';
 import { Receipt, type ReceiptData } from '../../components/Receipt';
 import { api, type MemberRow, type PlanRow } from '../../lib/api';
-import { cap, fmtDate, rupees } from '../../lib/format';
+import { fmtDate, planLength, rupees } from '../../lib/format';
 import { useLoad } from '../../lib/hooks';
 
 const planLabel = (p: PlanRow) => `${p.name} (${rupees(p.price)})`;
@@ -48,7 +48,7 @@ export default function Renew() {
         <>
           <Banner tone="info">{note}</Banner>
           <Card>
-            <Select label="Plan" value={chosenId} placeholder="Choose a plan" onChange={(v) => { setPlanId(v); setAmountText(null); }} options={(data?.plans ?? []).map((p) => ({ value: p._id, label: planLabel(p), hint: cap(p.durationUnit) }))} />
+            <Select label="Plan" value={chosenId} placeholder="Choose a plan" onChange={(v) => { setPlanId(v); setAmountText(null); }} options={(data?.plans ?? []).map((p) => ({ value: p._id, label: planLabel(p), hint: planLength(p) }))} />
             <Field label="Discount (%)" value={discount} onChangeText={(v) => { setDiscount(v.replace(/[^0-9.]/g, '')); setAmountText(null); }} keyboardType="decimal-pad" placeholder="0" />
             <Field label="Amount to collect (Rs)" value={amountText ?? String(computed)} onChangeText={(v) => setAmountText(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" hint={plan ? `List price ${rupees(plan.price)}` : undefined} />
           </Card>

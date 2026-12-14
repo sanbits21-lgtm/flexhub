@@ -1,3 +1,4 @@
+import { customLengthText } from './planDuration.js';
 // Receipt formatting lives in one place so the on-screen receipt, the print layout and the
 // WhatsApp text can never disagree. Dates and money follow the viewer's own locale (the
 // gym's staff are the ones reading it); amounts are rupees.
@@ -16,7 +17,8 @@ const STATUS_LABEL = { paid: 'Amount Paid', refunded: 'Amount Refunded' };
 export const amountLabel = (status) => STATUS_LABEL[status] || 'Amount Due';
 
 const DURATION = { monthly: '1 month', quarterly: '3 months', half_yearly: '6 months', halfyearly: '6 months', yearly: '12 months' };
-const durationLabel = (unit) => DURATION[unit] || (unit ? String(unit).replace(/_/g, ' ') : '');
+// `unit` is a unit name ('monthly') or a whole plan, which may have a custom length ("7 days").
+const durationLabel = (unit) => customLengthText(unit) || DURATION[unit?.durationUnit || unit] || (unit ? String(unit?.durationUnit || unit).replace(/_/g, ' ') : '');
 
 /** Everything a receipt shows, as ordered label/value rows. Empty values are dropped. */
 export const receiptRows = ({ member, planName, planDuration, period, method, invoiceNumber, paidAt, status, discountPercent, branchName }) => {

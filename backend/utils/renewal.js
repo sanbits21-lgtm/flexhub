@@ -19,7 +19,7 @@ const nextPeriod = (member, plan, now = new Date(), { keepRemaining = false } = 
   const start = (keepRemaining || !isPlanChange) && member.membershipEnd && new Date(member.membershipEnd) > now
     ? new Date(member.membershipEnd)
     : now;
-  return { start, end: addPlanDuration(start, plan.durationUnit) };
+  return { start, end: addPlanDuration(start, plan) };
 };
 
 /**
