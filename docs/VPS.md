@@ -115,8 +115,8 @@ Run one now: `docker compose --env-file .env.docker exec backup bash /backup.sh 
 
 **Copy them off the server, automatically.** The `offsite` container uploads every new backup to a bucket or another machine
 with [rclone](https://rclone.org) (Cloudflare R2, Backblaze B2, S3, Google Drive, SFTP) and removes copies older than `OFFSITE_KEEP_DAYS` (30).
-1. Create the remote once. On the server: `docker run --rm -it -v "$PWD:/config" rclone/rclone config` and follow the questions
-   (for R2/B2/S3 choose that type and paste the bucket's access keys). This writes `rclone.conf` in the current folder, next to the compose file.
+1. Create the remote once. On the server: `docker run --rm -it -e RCLONE_CONFIG=/config/rclone.conf -v "$PWD:/config" rclone/rclone config` and follow the questions
+   (for R2/B2/S3 choose that type and paste the bucket's access keys). This writes `rclone.conf` in the current folder, next to the compose file (the `RCLONE_CONFIG` part is what puts it there; without it the file ends up in `rclone/rclone.conf`). It is owned by root, so read it with `sudo cat rclone.conf`.
    Backups hold your members' personal data, so also add an rclone **crypt** remote on top (same wizard, type `crypt`) and
    use that one: keep its password somewhere safe, without it the backups cannot be read.
 2. In `.env.docker` set `OFFSITE_REMOTE=name:bucket/fitzyclub` (the remote's name from step 1) and add `offsite` to `COMPOSE_PROFILES`
